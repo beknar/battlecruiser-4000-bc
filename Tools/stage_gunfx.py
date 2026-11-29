@@ -19,8 +19,30 @@ import tempfile
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = os.path.join(PROJECT, "Assets", "Carrier", "Kit", "GunFX")
-CACHE = os.path.join(os.environ.get("ASSETSTORE_CACHE_PATH") or os.path.join(os.environ.get("APPDATA", ""), "Unity", "Asset Store-5.x"),
-                     "Hivemind")
+
+
+def asset_store_cache():
+    """The Asset Store download folder: ASSETSTORE_CACHE_PATH, else the folder set in the editor's
+    Preferences > Package Manager (kept in the registry on Windows), else the default in APPDATA."""
+    if os.environ.get("ASSETSTORE_CACHE_PATH"):
+        return os.environ["ASSETSTORE_CACHE_PATH"]
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Unity Technologies\Unity Editor 5.x") as key:
+            i = 0
+            while True:
+                name, value, _ = winreg.EnumValue(key, i)
+                i += 1
+                if name.startswith("AssetStoreCacheRootPath") and isinstance(value, bytes):
+                    root = value.split(b"\0")[0].decode("utf-8")
+                    if root:
+                        return os.path.join(root, "Asset Store-5.x")
+    except (ImportError, OSError):
+        pass
+    return os.path.join(os.environ.get("APPDATA", ""), "Unity", "Asset Store-5.x")
+
+
+CACHE = os.path.join(asset_store_cache(), "Hivemind")
 URP = "Assets/HIVEMIND/GunFX/URP/"
 # the effects CarrierBuilder.GunFx uses (under the URP version's Art/Prefabs)
 EFFECTS = [

@@ -6,7 +6,7 @@ namespace CarrierGame.Demo
 {
     /// <summary>
     /// The HUD around the player's ship: it puts up the panels (the target view, the mining
-    /// marks and cargo list, the console and the captain on it) and draws the controls box in the
+    /// marks and cargo list, the console and the captain on it, the bridge officers' cards) and draws the controls box in the
     /// top-left corner (whichever set the player is using, leaving out systems this ship doesn't
     /// have), the banner while the ship is lost, and each message posted to Notices.
     /// </summary>
@@ -55,6 +55,8 @@ namespace CarrierGame.Demo
             // the console in the bottom-left corner, and the captain on it
             go.AddComponent<CaptainPortrait>().demo = demo;
             go.AddComponent<ShipConsole>().demo = demo;
+            // the bridge officers' cards, above the console, as they speak
+            go.AddComponent<OfficerCard>();
             // the modes of play: their menu, and the combat mode's
             go.AddComponent<ModeMenu>();
             go.AddComponent<AutoFly>().demo = demo;
@@ -79,7 +81,8 @@ namespace CarrierGame.Demo
         /// <summary>A panel covers this point (GUI coordinates): a click there isn't on a ship.</summary>
         public bool Covers(Vector2 gui) =>
             helpRect.Contains(gui) || ShipConsole.Rect.Contains(gui) || (display != null && display.PanelRect.Contains(gui)) || MiningDisplay.ManifestRect.Contains(gui)
-            || ModeMenu.Area.Contains(gui) || FleetDirector.PanelsRect.Contains(gui) || CoopChat.Area.Contains(gui);
+            || ModeMenu.Area.Contains(gui) || FleetDirector.PanelsRect.Contains(gui) || CoopChat.Area.Contains(gui)
+            || OfficerCard.Area.Contains(gui);
 
         // ------------------------------------------------------------ messages
 

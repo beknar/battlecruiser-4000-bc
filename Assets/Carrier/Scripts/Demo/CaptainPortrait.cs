@@ -17,6 +17,8 @@ namespace CarrierGame.Demo
     /// next. She breathes and sways a little, blinks (eyelids half, then closed, then open),
     /// mouths the messages on the HUD, and the picture jolts and flashes red when the ship is hit.
     ///
+    /// (The face's animation is a PortraitAnimator, which the bridge officers' cards share.)
+    ///
     /// She also speaks: a short line for what has just happened (CaptainLines), typed out on the
     /// console's comms line while her mouth moves. Urgent news (a hit, the shield down, a
     /// missile, contact, a kill) can cut in quickly; anything else waits its turn, and she
@@ -32,7 +34,7 @@ namespace CarrierGame.Demo
         /// <summary>Her mood now (before blinks and talking).</summary>
         public Mood Mood { get; private set; } = Mood.Neutral;
         /// <summary>The picture on screen this moment (a blink or a word included).</summary>
-        public Mood Shown { get; private set; } = Mood.Neutral;
+        public Mood Shown => anim.Shown;
         /// <summary>What she is reacting to, in a few words.</summary>
         public string Reason { get; private set; } = Ev.AllQuiet;
         /// <summary>Every mood she has shown, with its reason, latest last (for the self-test).</summary>
@@ -53,15 +55,13 @@ namespace CarrierGame.Demo
         WarpDrive.State warpWas = WarpDrive.State.Ready;
         float lastShotTime = -100f;
 
-        // the animation: the expression on screen and how far into it (0 calm to its last step),
-        // and the blink and talk tracks over it (0 none, 1 half, 2 full)
-        Mood face = Mood.Neutral;
-        float level;
-        float blink, talk, blinkStart = -100f, talkUntil = -1f, talkTarget, nextMouth, nextBlink, hitFlash, shake;
-        float swayPhase;
+        // the animation: the expression on screen and how far into it, the blinks and the words
+        // (shared with the officers' cards), and the hits' flash and jolt over it
+        readonly PortraitAnimator anim = new PortraitAnimator(Captain.Steps, (m, k) => Captain.Face(Captain.Index, m, k));
+        float hitFlash, shake;
         /// <summary>The expression showing and how strongly, 0 to 3 (for the self-test).</summary>
-        public Mood Face => face;
-        public float Level => level;
+        public Mood Face => anim.Face;
+        public float Level => anim.Level;
 
         // ---- what she says
         /// <summary>Her latest line, and the event it was about.</summary>
@@ -79,8 +79,6 @@ namespace CarrierGame.Demo
         bool greeted;
         float nextIdle;
         readonly System.Collections.Generic.Dictionary<string, float> lastSaid = new System.Collections.Generic.Dictionary<string, float>();
-
-        static Texture2D scan;
 
         Health hull;
         Shield shield;
@@ -109,8 +107,7 @@ namespace CarrierGame.Demo
                 wingSeen = cc.Wing.Count;
             }
             started = true;
-            nextBlink = Time.time + Random.Range(1.5f, 4f);
-            swayPhase = Random.Range(0f, 10f);
+            anim.Begin();
             nextIdle = Time.time + Random.Range(25f, 45f);
         }
 
@@ -121,14 +118,14 @@ namespace CarrierGame.Demo
         void OnNotice(string message)
         {
             var cc = demo != null ? demo.carrier : null;
-            if (started && cc != null && !cc.Destroyed) talkUntil = Mathf.Max(talkUntil, Time.time + 1.2f);
+            if (started && cc != null && !cc.Destroyed) anim.TalkUntil = Mathf.Max(anim.TalkUntil, Time.time + 1.2f);
         }
 
         void OnCaptainChanged()
         {
             // the new captain says hello
             React(Mood.Smile, 9, 1.8f, Ev.ReportingForDuty);
-            talkUntil = Time.time + 1.2f;
+            anim.TalkUntil = Time.time + 1.2f;
         }
 
         static int Shots(CarrierTurret[] guns)
@@ -176,7 +173,7 @@ namespace CarrierGame.Demo
                 nextIdle = Time.time + Random.Range(35f, 65f);
             }
             else if (!Ev.Idle(lastEvent)) nextIdle = Mathf.Max(nextIdle, Time.time + 20f);
-            Animate(cc);
+            anim.Animate(Mood);
 
             hitFlash = Mathf.Max(0f, hitFlash - Time.deltaTime * 2.6f);
             shake = Mathf.Max(0f, shake - Time.deltaTime * 3f);
@@ -352,7 +349,7 @@ namespace CarrierGame.Demo
             lastSaid[ev] = Time.time;
             Said.Add((ev, line, Time.time));
             if (Said.Count > 300) Said.RemoveAt(0);
-            talkUntil = Time.time + line.Length / LettersPerSecond + 0.25f;
+            anim.TalkUntil = Time.time + line.Length / LettersPerSecond + 0.25f;
             nextIdle = Mathf.Max(nextIdle, Time.time + 20f);
             return true;
         }
@@ -385,73 +382,7 @@ namespace CarrierGame.Demo
             return Quote.Substring(0, n);
         }
 
-        // ------------------------------------------------------------------ animation
-
-        /// <summary>Step the face toward her mood, and run the blinks and words over it.</summary>
-        void Animate(CarrierController cc)
-        {
-            float dt = Time.deltaTime;
-            // a shock comes on fast; anything else at an easy pace (steps a second)
-            bool sudden = Mood == Mood.Pain || Mood == Mood.Alarmed;
-            float rate = sudden ? 14f : 6f;
-            if (face != Mood && Mood != Mood.Neutral && level > 0f)
-                level = Mathf.MoveTowards(level, 0f, rate * 1.4f * dt);          // relax out of the old one
-            else
-            {
-                if (level <= 0f && Mood != Mood.Neutral) face = Mood;
-                float want = Mood == Mood.Neutral ? 0f : Captain.Steps(face);
-                level = Mathf.MoveTowards(level, want, rate * dt);               // and into the new one
-                if (level <= 0f) face = Mood.Neutral;
-            }
-
-            // blinks: eyelids half, closed, half, open, every few seconds (when the face is near rest)
-            if (Time.time >= nextBlink)
-            {
-                if (!(face == Mood.Pain && level > 1.2f)) blinkStart = Time.time;
-                nextBlink = Time.time + Random.Range(2.2f, 5.5f) * (Random.value < 0.15f ? 0.25f : 1f);   // now and then a double blink
-            }
-            float b = (Time.time - blinkStart) / 0.2f;                           // a blink takes 0.2 s
-            blink = b < 0f || b > 1f ? 0f : 2f * (1f - Mathf.Abs(b * 2f - 1f));
-            blink = Mathf.Min(2f, blink * 1.25f);
-
-            bool mouthBusy = level > 1.2f && (face == Mood.Alarmed || face == Mood.Pain || face == Mood.Awe);
-            if (Time.time < talkUntil && !mouthBusy)
-            {
-                if (Time.time >= nextMouth)
-                {
-                    talkTarget = talkTarget > 0.5f ? Random.Range(0f, 0.4f) : Random.Range(1.2f, 2f);
-                    nextMouth = Time.time + Random.Range(0.07f, 0.14f);
-                }
-            }
-            else talkTarget = 0f;
-            talk = Mathf.MoveTowards(talk, talkTarget, 16f * dt);
-
-            Shown = blink > 1f ? Mood.Blink : talk > 1f ? Mood.Talk : level > 0.5f ? face : Mood.Neutral;
-        }
-
         // ------------------------------------------------------------------ drawing
-
-        /// <summary>Draw part of a picture (`band`, 0 to 1 from the top left) over the same part
-        /// of what is there, `alpha` of the way.</summary>
-        static void LayerBand(Rect pic, Texture2D tex, Rect band, float alpha)
-        {
-            if (tex == null || alpha <= 0.002f) return;
-            var old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
-            var at = new Rect(pic.x + band.x * pic.width, pic.y + band.y * pic.height, band.width * pic.width, band.height * pic.height);
-            GUI.DrawTextureWithTexCoords(at, tex, new Rect(band.x, 1f - band.y - band.height, band.width, band.height));
-            GUI.color = old;
-        }
-
-        /// <summary>Draw a picture over what is there, `alpha` of the way.</summary>
-        static void Layer(Rect pic, Texture2D tex, float alpha)
-        {
-            if (tex == null || alpha <= 0.002f) return;
-            var old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
-            GUI.DrawTexture(pic, tex, ScaleMode.ScaleAndCrop);
-            GUI.color = old;
-        }
 
         /// <summary>Draw her in `r` (GUI coordinates), with a frame in the alert colour.</summary>
         public void Draw(Rect r, Color frame)
@@ -466,53 +397,12 @@ namespace CarrierGame.Demo
                 Hud.Outline(r, Mathf.Max(1f, 2f * s), frame);
                 return;
             }
-            GUI.BeginGroup(r);
-            // breathing, a slow sway of the head, and a jolt when hit
-            float t = Time.time;
-            float breath = Mathf.Sin(t * Mathf.PI * 2f / 4.3f);
-            float zoom = 1.045f + 0.01f * breath;
-            float sway = t + swayPhase;
-            Vector2 drift = new Vector2(Mathf.Sin(sway * 0.83f) * 1.6f, Mathf.Sin(sway * 0.61f + 1f) * 1.1f - 1.4f * breath) * s;
-            Vector2 jolt = shake > 0f ? new Vector2(Mathf.Sin(t * 91f), Mathf.Cos(t * 77f)) * (7f * s * shake) : Vector2.zero;
-            float w = r.width * zoom, h = r.height * zoom;
-            var pic = new Rect((r.width - w) * 0.5f + drift.x + jolt.x, (r.height - h) * 0.5f + drift.y + jolt.y, w, h);
-            var matrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(Mathf.Sin(sway * 0.47f) * 0.6f + (shake > 0f ? Mathf.Sin(t * 60f) * 1.5f * shake : 0f),
-                                         new Vector2(r.width * 0.5f, r.height * 0.8f));
-            // the expression: the step it is at, blended into the next one up
-            int i = Mathf.FloorToInt(level);
-            float f = level - i;
-            GUI.DrawTexture(pic, Captain.Face(who, face, i), ScaleMode.ScaleAndCrop);
-            if (f > 0.002f) Layer(pic, Captain.Face(who, face, i + 1), f);
-            // eyelids and words over it (half, then full): the whole face when it is near rest,
-            // just the eyes or the mouth over a stronger expression (which stays as it is)
             var info = Captain.Roster[who];
-            bool whole = level <= 1.2f;
-            if (blink > 0f)
-            {
-                var half = Captain.Face(who, Mood.Blink, 1);
-                var shut = Captain.Face(who, Mood.Blink, 2);
-                if (whole) { Layer(pic, half, Mathf.Min(1f, blink)); Layer(pic, shut, blink - 1f); }
-                else { LayerBand(pic, half, info.eyes, Mathf.Min(1f, blink)); LayerBand(pic, shut, info.eyes, blink - 1f); }
-            }
-            if (talk > 0f)
-            {
-                var part = Captain.Face(who, Mood.Talk, 1);
-                var open = Captain.Face(who, Mood.Talk, 2);
-                if (whole && blink <= 0f) { Layer(pic, part, Mathf.Min(1f, talk)); Layer(pic, open, talk - 1f); }
-                else { LayerBand(pic, part, info.mouth, Mathf.Min(1f, talk)); LayerBand(pic, open, info.mouth, talk - 1f); }
-            }
-            GUI.matrix = matrix;
-            GUI.EndGroup();
+            anim.DrawFace(r, info.eyes, info.mouth, shake);
 
             // the look of a comms screen: scan lines, and tints for the moment
-            if (scan == null)
-            {
-                scan = new Texture2D(1, 4) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point };
-                scan.SetPixels(new[] { new Color(0, 0, 0, 0.22f), Color.clear, Color.clear, new Color(1, 1, 1, 0.03f) });
-                scan.Apply();
-            }
-            GUI.DrawTextureWithTexCoords(r, scan, new Rect(0f, t * 0.6f, 1f, r.height / (3f * s)));
+            float t = Time.time;
+            PortraitAnimator.ScanLines(r);
             var warpState = warp != null ? warp.Current : WarpDrive.State.Ready;
             if (warpState == WarpDrive.State.Warping || warpState == WarpDrive.State.Charging)
                 Hud.Fill(r, new Color(0.3f, 0.55f, 1f, 0.1f + 0.06f * Mathf.Sin(t * 6f)));

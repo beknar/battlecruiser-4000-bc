@@ -9,7 +9,8 @@ namespace CarrierGame.Demo
     /// The pause menu: Esc on the keyboard, Start on the pad. The game stops while it is open.
     /// Resume, Restart (the level from the beginning), Sound on/off, Music on/off, the song playing
     /// (left/right, or click its &lt; or &gt; side, for the one before or the next), the HUD's settings (its size:
-    /// left/right, or click the &lt; or &gt; side of the row), Paint the ship (the start menu's
+    /// left/right, or click the &lt; or &gt; side of the row; the bridge officers' cards shown or
+    /// text only), Paint the ship (the start menu's
     /// Customise step, for the ship being flown), and Quit. Restart and Quit ask for a
     /// second press to make sure. The captain, chosen on the start menu, is shown but can't be
     /// changed once the game has started. Mouse (hover and click), keyboard (up/down or W/S,
@@ -33,10 +34,10 @@ namespace CarrierGame.Demo
         // and kept for the game: its crew, parts and hold go with it)
         // (nor the captain: she is chosen on the start menu too, and stays for the game)
         // (the ship's paint can be changed, though: Paint opens the start menu's Customise step for it)
-        enum Item { Resume, Restart, Sound, Music, Song, Coop, Paint, HudCaptain, HudSize, HudFleet, Voice, Microphone, WingmanVoice, BridgeVoice, Quit }
+        enum Item { Resume, Restart, Sound, Music, Song, Coop, Paint, HudCaptain, HudSize, HudFleet, HudOfficers, Voice, Microphone, WingmanVoice, BridgeVoice, Quit }
         // (the microphone's line only where one can be chosen, or the browser's default said: the
         // web, and Windows and Linux, where a device of one's own is heard by Vosk)
-        static readonly Item[] Items = new[] { Item.Resume, Item.Restart, Item.Sound, Item.Music, Item.Song, Item.Coop, Item.Paint, Item.HudCaptain, Item.HudSize, Item.HudFleet, Item.Voice, Item.Microphone, Item.WingmanVoice, Item.BridgeVoice, Item.Quit }
+        static readonly Item[] Items = new[] { Item.Resume, Item.Restart, Item.Sound, Item.Music, Item.Song, Item.Coop, Item.Paint, Item.HudCaptain, Item.HudSize, Item.HudFleet, Item.HudOfficers, Item.Voice, Item.Microphone, Item.WingmanVoice, Item.BridgeVoice, Item.Quit }
             .Where(i => i != Item.Microphone || VoiceInput.MicMenu).ToArray();
 
         int selected;
@@ -96,6 +97,7 @@ namespace CarrierGame.Demo
                 case Item.HudCaptain: return HudSettings.ShowCaptain ? "HUD: the captain shown" : "HUD: the captain hidden";
                 case Item.HudSize: return $"HUD size:  <   {Mathf.RoundToInt(HudSettings.Size * 100f)}%   >";
                 case Item.HudFleet: return HudSettings.FleetPanels ? "HUD: the fleet's panels shown" : "HUD: the fleet's panels hidden";
+                case Item.HudOfficers: return HudSettings.ShowOfficers ? "Bridge officers: shown" : "Bridge officers: text only";
                 case Item.Voice: return VoiceInput.MenuLine;
                 case Item.Microphone: return VoiceInput.MicLine;
                 case Item.WingmanVoice: return CarrierGame.Demo.WingmanVoice.MenuLine;
@@ -119,6 +121,7 @@ namespace CarrierGame.Demo
             {
                 case Item.HudCaptain: HudSettings.ShowCaptain = !HudSettings.ShowCaptain; return;
                 case Item.HudFleet: HudSettings.FleetPanels = !HudSettings.FleetPanels; return;
+                case Item.HudOfficers: HudSettings.ShowOfficers = !HudSettings.ShowOfficers; return;
                 case Item.Voice: VoiceInput.Toggle(); return;
                 case Item.Microphone: VoiceInput.StepMic(+1); return;
                 case Item.WingmanVoice: CarrierGame.Demo.WingmanVoice.Enabled = !CarrierGame.Demo.WingmanVoice.Enabled; return;

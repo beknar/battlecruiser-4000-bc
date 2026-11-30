@@ -29,6 +29,10 @@ namespace CarrierGame.Demo
     ///             drive will go (the drive won't under fire).
     /// When an enemy comes close while it is following, holding, mining or salvaging, it fights,
     /// and goes back to its order when the fight is over.
+    ///
+    /// The bridge crew (BridgeCrew) flies the player's own ship with one too, in its crew mode:
+    /// no co-op leader, Follow and Defend given a ship (LeaderShip) rather than a player, and
+    /// (fightsBack off) no fight it wasn't told to have.
     /// </summary>
     public partial class Wingman : MonoBehaviour
     {
@@ -43,15 +47,34 @@ namespace CarrierGame.Demo
         [Tooltip("How far the leader may get before it mini-warps to them (m).")]
         public float warpAfter = 15000f;
 
+        [Tooltip("Fight an enemy that comes close while following, holding, mining or salvaging (off for the bridge crew, who fight when told to).")]
+        public bool fightsBack = true;
+
         public Order Current { get; private set; } = Order.Hold;
         public int LeaderId { get; private set; }
+        /// <summary>The ship it follows or defends in crew mode (Follow(Transform)): no co-op
+        /// player, so no LeaderId. Null otherwise.</summary>
+        public Transform LeaderShip { get; private set; }
+        /// <summary>It has someone to follow or defend: a co-op player, or a ship.</summary>
+        public bool HasLeader => LeaderId != 0 || LeaderShip != null;
         /// <summary>Told to hold, go somewhere or dock: it doesn't form up on a player by itself.</summary>
         public bool Released { get; private set; }
         /// <summary>In a fight: attacking, or fighting back.</summary>
         /// <summary>In a fight: attacking its target, or defending (which goes on, between
         /// targets, till the calm is out).</summary>
         public bool Fighting => (Current == Order.Attack && Target != null) || defending;
-        public string LeaderName => LeaderId != 0 && CoopClient.Instance != null ? CoopClient.Instance.NameOf(LeaderId) : "";
+        public string LeaderName => LeaderShip != null ? ShipName(LeaderShip)
+                                  : LeaderId != 0 && CoopClient.Instance != null ? CoopClient.Instance.NameOf(LeaderId) : "";
+
+        /// <summary>A ship's name as the crew says it: a co-op player's or wingman's name, else
+        /// its name as a target.</summary>
+        public static string ShipName(Transform ship)
+        {
+            if (ship == null) return "";
+            var r = ship.GetComponentInParent<RemotePlayer>();
+            if (r != null && !string.IsNullOrEmpty(r.Name)) return r.Name;
+            return NameOf(ship);
+        }
         public Transform Target { get; private set; }
         public WarpPoint Destination { get; private set; }
         /// <summary>What it is doing now, in a few words (for the status and the comms).</summary>
@@ -74,9 +97,13 @@ namespace CarrierGame.Demo
 
         // (hold, go to and dock end the following: when a fight ends it goes back to what it was told)
         public void Hold() { LeaveLeader(); Set(Order.Hold); }
-        public void Follow(int playerId) { LeaderId = playerId; Released = false; Set(Order.Follow); }
+        public void Follow(int playerId) { LeaderId = playerId; LeaderShip = null; Released = false; Set(Order.Follow); }
         /// <summary>Go to a player and fight what's on them (they become its leader).</summary>
-        public void Defend(int playerId) { LeaderId = playerId; Released = false; Set(Order.Defend); }
+        public void Defend(int playerId) { LeaderId = playerId; LeaderShip = null; Released = false; Set(Order.Defend); }
+        /// <summary>Keep station on a ship (crew mode: no co-op leader needed).</summary>
+        public void Follow(Transform ship) { LeaderId = 0; LeaderShip = ship; Released = false; Set(Order.Follow); }
+        /// <summary>Go to a ship and fight what's on it, then keep station on it (crew mode).</summary>
+        public void Defend(Transform ship) { LeaderId = 0; LeaderShip = ship; Released = false; Set(Order.Defend); }
         public void Attack(Transform t) { Target = t; Set(Order.Attack); }
         public void Goto(WarpPoint p) { LeaveLeader(); Destination = p; Set(Order.Goto); }
         public void Dock() { LeaveLeader(); Set(Order.Dock); }
@@ -84,6 +111,7 @@ namespace CarrierGame.Demo
         void LeaveLeader()
         {
             LeaderId = 0;
+            LeaderShip = null;
             Released = true;
         }
 
@@ -108,6 +136,42 @@ namespace CarrierGame.Demo
             var w = CoopWorld.Instance;
             var r = w != null && LeaderId != 0 ? w.RemoteOf(LeaderId) : null;
             return r != null && !r.Hidden ? r : null;
+        }
+
+        /// <summary>The ship it follows or defends, as it is seen now (a co-op player's, or in
+        /// crew mode the ship it was given), and how fast it is going; null when it isn't here
+        /// or isn't seen (landed, docked, in warp, destroyed).</summary>
+        Transform LeaderNow(out Vector3 velocity)
+        {
+            velocity = Vector3.zero;
+            if (LeaderShip != null)
+            {
+                if (Gone(LeaderShip)) return null;
+                var rp = LeaderShip.GetComponentInParent<RemotePlayer>();
+                if (rp != null)
+                {
+                    if (rp.Hidden) return null;
+                    velocity = rp.Velocity;
+                    return rp.transform;
+                }
+                var cc = LeaderShip.GetComponentInParent<CarrierController>();
+                if (cc != null) velocity = cc.Velocity;
+                return LeaderShip;
+            }
+            var r = Leader();
+            if (r == null) return null;
+            velocity = r.Velocity;
+            return r.transform;
+        }
+
+        /// <summary>What's on the ship it defends (ThreatTo; in crew mode, for a ship that isn't
+        /// a co-op player's, the nearest enemy to it).</summary>
+        Transform LeaderThreat()
+        {
+            if (LeaderShip == null) return ThreatTo(Leader());
+            var rp = LeaderShip.GetComponentInParent<RemotePlayer>();
+            if (rp != null) return ThreatTo(rp);
+            return Gone(LeaderShip) ? null : NearestEnemy(LeaderShip.position, DefendReach);
         }
 
         /// <summary>The world the leader has landed on (its warp point), or null: not landed, not in
@@ -370,14 +434,15 @@ namespace CarrierGame.Demo
             // starts inside defendRange and goes on while one is inside DefendKeep of that, and
             // until none has been seen for DefendCalm: so one at the edge of the sensors' reach
             // (which jamming moves about) doesn't start and stop a fight every second
-            if (Time.time >= nextLook && Current != Order.Attack && Current != Order.Dock)
+            // (the bridge crew's, fightsBack off: only defending a ship, as it was told to)
+            if (Time.time >= nextLook && Current != Order.Attack && Current != Order.Dock && (fightsBack || Current == Order.Defend))
             {
                 nextLook = Time.time + 1f;
                 Vector3 pos = cc.transform.position;
                 float keep = defendRange * DefendKeep;
                 bool far = !Gone(Target) && (Target.position - pos).sqrMagnitude > keep * keep;
                 // (defending a player: what's on them too, wherever they are)
-                var near = NearestEnemy(pos, defending ? keep : defendRange) ?? (Current == Order.Defend ? ThreatTo(Leader()) : null);
+                var near = NearestEnemy(pos, defending ? keep : defendRange) ?? (Current == Order.Defend ? LeaderThreat() : null);
                 // (a nearer one in reach rather than one run off; none in reach, mining: not chased
                 // off the field, but watched for)
                 if (near != null) { defending = true; lastEnemySeen = Time.time; if (Gone(Target) || far) Target = near; }
@@ -389,15 +454,15 @@ namespace CarrierGame.Demo
             // will go (it won't under fire, or with hostiles engaged near), and off to them
             if (Current == Order.Defend && defending && drive != null)
             {
-                var who = Leader();
-                if (who != null && (who.transform.position - cc.transform.position).sqrMagnitude > warpAfter * warpAfter && drive.CanWarp(out _))
+                var who = LeaderNow(out _);
+                if (who != null && (who.position - cc.transform.position).sqrMagnitude > warpAfter * warpAfter && drive.CanWarp(out _))
                 {
                     defending = false;
                     Target = null;
                     cc.SetTarget(null);
                     warpBlockedUntil = 0f;
                     nextWarp = 0f;
-                    if (TryWarpTo(who.transform, LeaderName)) return;
+                    if (TryWarpTo(who, LeaderName)) return;
                 }
             }
 
@@ -412,12 +477,12 @@ namespace CarrierGame.Demo
                     // (mining or salvaging, and watching for more: the check each second finds the next one)
                     Target = AtWork && defending ? null
                            : NearestEnemy(cc.transform.position, Current == Order.Attack ? 30000f : defendRange * DefendKeep)
-                             ?? (Current == Order.Defend ? ThreatTo(Leader()) : null);
+                             ?? (Current == Order.Defend ? LeaderThreat() : null);
                     if (Target == null)
                     {
                         if (Current == Order.Attack)
                         {
-                            Current = LeaderId != 0 ? Order.Follow : Order.Hold;
+                            Current = HasLeader ? Order.Follow : Order.Hold;
                             Doing = "target destroyed";
                             defending = false;
                             cc.SetTarget(null);
@@ -540,7 +605,7 @@ namespace CarrierGame.Demo
 
         void FollowLeader(CarrierController cc)
         {
-            var leader = Leader();
+            var leader = LeaderNow(out Vector3 leaderVelocity);
             // the leader landed: down on a surface no one else is on (each player's own), so it
             // waits for them over that world, in its high orbit, and forms up again when they're up
             var down = leader == null ? LandedLeader() : null;
@@ -550,23 +615,23 @@ namespace CarrierGame.Demo
             {
                 Steer(0f, 0f);
                 cc.throttle = 0f;
-                Doing = LeaderId != 0 ? $"waiting for {LeaderName}" : "holding position";
+                Doing = HasLeader ? $"waiting for {LeaderName}" : "holding position";
                 return;
             }
-            Vector3 lp = leader.transform.position;
+            Vector3 lp = leader.position;
             float far = Vector3.Distance(cc.transform.position, lp);
             // far behind: a mini-warp to the leader (dropping out close by them), if the drive will
             // go; otherwise fly after them
-            if (far > warpAfter && drive != null && TryWarpTo(leader.transform, LeaderName)) return;
+            if (far > warpAfter && drive != null && TryWarpTo(leader, LeaderName)) return;
             if (Undocking()) { Doing = $"undocking to follow {LeaderName}"; return; }
-            Vector3 to = lp + leader.transform.rotation * (slot * size);
+            Vector3 to = lp + leader.rotation * (slot * size);
             float d = Vector3.Distance(cc.transform.position, to);
-            float leaderSpeed = leader.Velocity.magnitude;
+            float leaderSpeed = leaderVelocity.magnitude;
             float matched = Mathf.Clamp01(leaderSpeed / Mathf.Max(1f, cc.maxSpeed));
             if (d < size * 1.2f)
             {
                 // in the slot: the leader's heading and speed
-                var s = ShipAutopilot.BowOn(cc, cc.transform.position + leader.transform.forward * 2000f);
+                var s = ShipAutopilot.BowOn(cc, cc.transform.position + leader.forward * 2000f);
                 Steer(s.x, s.y);
                 cc.throttle = matched;
                 Doing = $"in formation on {LeaderName}";
@@ -606,9 +671,9 @@ namespace CarrierGame.Demo
             // (dropping out by them, not under the enemy's guns), else to the target itself
             if (d > warpAfter && drive != null && drive.Current == WarpDrive.State.Ready)
             {
-                var who = Current == Order.Defend ? Leader() : null;
-                bool by = who != null && (who.transform.position - p).sqrMagnitude < 4f * DefendReach * DefendReach;
-                if (by ? TryWarpTo(who.transform, LeaderName) : TryWarpTo(t, name)) return;
+                var who = Current == Order.Defend ? LeaderNow(out _) : null;
+                bool by = who != null && (who.position - p).sqrMagnitude < 4f * DefendReach * DefendReach;
+                if (by ? TryWarpTo(who, LeaderName) : TryWarpTo(t, name)) return;
             }
             if (d > gunRange * 2.5f)
             {

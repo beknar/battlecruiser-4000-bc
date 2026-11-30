@@ -223,6 +223,7 @@ namespace CarrierGame.Demo
                 K("Wheel", "zoom the camera");
                 if (demo.Warp != null && Modes.Current != ModeOfPlay.Navigation) K("M", "system map");
                 if (PlanetLanding.Instance != null) K("K", Docking.Instance != null ? "land / take off, dock / undock" : "land / take off (in orbit)");
+                if (BridgeCrew.Aboard) K("Enter", "orders to the bridge crew (\"Bridge, help\")");
                 K("H", "hide help");
                 K("+ / -", "text size");
                 K("N", "sound");

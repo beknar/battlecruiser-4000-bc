@@ -1839,6 +1839,48 @@ bring one down), then your fighters and drones, and with neither, the ship's own
 Tests: `-sensortest` (the `sensors` stage), and `SensorsTests`, `StealthTests`, `JammingTests`,
 `EmpTests`, `DroneBayTests` and `FactionTests`.
 
+### The bridge crew
+
+Your ship has a bridge crew: five stations, each with its own officer, who take your orders,
+answer, and carry them out. Press **Enter** to open the comms line (in single player too) and
+type an order to a station: `Helm, warp to Gilgal`. An order to the crew is handled in your own
+game and never sent over co-op; the line shows it, marked as to the bridge, with the answer. In
+single player every line goes to the crew; in co-op only one that starts with a station or an
+officer does, and the rest go on the channel as before.
+
+| Station | Called by | Officer | Orders |
+| --- | --- | --- | --- |
+| Helm | `Helm`, `Navigation`, `Nav` | Lieutenant Sofia Reyes | `warp to <place>` (or `fly to`, `set a course for`; a point of interest where you are is flown to, as the map's FLY TO does), `dock` (the station in range, or the nearest here, flown in to), `undock`, `land`, `take off`, `full stop`, `come about` (line up on the target), `fly to the target`, `follow <ship>` (the wingman, a player, a ship of the fleet), `where are we` |
+| Tactical | `Tactical`, `Weapons`, `Guns` | Lieutenant Commander Zara Haddad | `target the nearest`, `next target`, `target <name>`, `target the wingman's`, `clear the target`, `attack [<name>]`, `defend <ship>`, `fire missiles`, `charge the main gun`, `guns free`, `hold fire` |
+| Flight | `Flight`, `Hangar`, `CAG` | Lieutenant Mei Zhao | `launch fighters`, `launch drones`, `launch dropships`, `wing attack`, `wing escort`, `recall the wing` |
+| Ops | `Ops`, `Operations`, `Science` | Lieutenant Nadia Volkova | `mineral scan`, `mine [<ore>] [at <field>]`, `mining laser on` / `off`, `salvage`, `sell the ore`, `cargo report`, `jettison <ore>` |
+| Comms | `Comms`, `Communications` | Ensign Leilani Kahale | `tell the wingman <message>`, `tell everyone <message>` (co-op only; without it, there's no one to pass it to), `last message`, `status report` |
+
+- **Calling them.** A station, an officer's name (`Reyes, dock`), her rank and name (`Lieutenant
+  Reyes`, `Commander Haddad`), or `Bridge` for whichever station does that kind of order. An
+  order for another station goes to it, and its officer answers: `Helm, fire missiles` is
+  Haddad's ("Tactical has it. Missiles away."). Politeness is left off, as the wingman's is.
+- **Their answers** come from `Resources/Data/bridge_replies.json`, each line said three ways or
+  more: an acknowledgement before acting, the outcome after ("We've arrived at Gilgal."), and why
+  when she can't ("Can't warp yet: under fire."). Each answer is a notice and a line on the comms
+  line, as `HELM (Reyes): Aye. Laying in a course for Gilgal.` Reyes is calm, Haddad clipped, Zhao
+  brisk, Volkova precise and Kahale warm, and none of them gives you a title: the captain is in
+  command.
+- **How they do it.** The flying and the fighting (warping, attacking, following, defending,
+  mining, salvaging, selling) are an AI wingman's pilot on your own ship, without a co-op leader;
+  it is on only while it has an order of the crew's, so it never fights you for the controls.
+  Docking, landing and travel at the place you're at go as the K key and the map's buttons do; the
+  rest press your own keys for you. While the crew has the controls the console says what it is
+  doing (`HELM: warping to Gilgal`).
+- **Several at once**: `Helm, warp to Gilgal, then dock`, one after another; one that can't be done
+  calls off the rest.
+- **Taking the controls back.** `Belay that`, `cancel`, `as you were` or `I have the helm` stops
+  what the crew is doing, and so does steering or moving the throttle: the helm says "You have
+  the helm."
+- **Anything else** gets "say again". `Bridge, help` lists the orders on the comms line.
+
+Tests: `BridgeOrdersTests` (EditMode) and `BridgeCrewPlayTests` (PlayMode).
+
 ## Controls
 
 There are too many things to do for a key each, so the game has **modes of play**: combat,
@@ -1871,6 +1913,7 @@ menu (only the pause menu stops it).
 | System map (opens in navigation mode) | M | R3 |
 | Land / take off, dock / undock | K | Back + B |
 | Orbit camera / zoom (with a station's screen up, or the pointer over a mode's menu, the wheel chooses in its list instead) | Right-drag / mouse wheel | Right stick / Back + D-pad ← → |
+| Orders to the [bridge crew](#the-bridge-crew), on the comms line (`Helm, dock`) | Enter | |
 | Help / text size | H / + − | Back / Back + D-pad ↑↓ |
 | Sound on/off | N | (pause menu) |
 | Next song (the music on or off, and the song before: the pause menu) | Shift+N | (pause menu) |
@@ -2286,7 +2329,9 @@ Each build is a single self-contained file (about 47 MB) plus `coopserver.json`.
 ### Co-op comms and AI wingman
 
 **Comms.** In a co-op game, press **Enter** to open a line at the foot of the screen, beside the ship's console. Type a message, then
-press **Enter** to send it to everyone in your level, or **Esc** to drop it. The last few
+press **Enter** to send it to everyone in your level, or **Esc** to drop it. A line that starts
+with a station or an officer of your [bridge crew](#the-bridge-crew) (`Helm, dock`) is the
+crew's: it is shown to you alone and never sent. The last few
 messages show under it, each wrapped over as many lines as it needs, and fade after about 20
 seconds. They scale with the HUD text size. A message that starts with its sender's name (the
 wingman's do) doesn't show the name twice. Each message from someone else also goes to the

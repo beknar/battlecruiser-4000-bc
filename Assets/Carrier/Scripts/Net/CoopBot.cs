@@ -1790,7 +1790,9 @@ namespace CarrierGame.Demo
             return $"{place}{off}; {Pilot.Doing}.";
         }
 
-        static WarpPoint Place(string name)
+        /// <summary>A place by name, as an order says it (any case, "the" or not): the one of
+        /// that name, else the first starting with it, else the first with it in its name.</summary>
+        public static WarpPoint Place(string name)
         {
             if (string.IsNullOrWhiteSpace(name)) return null;
             string n = name.Trim().TrimEnd('.', '!').ToLowerInvariant();

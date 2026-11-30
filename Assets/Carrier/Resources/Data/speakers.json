@@ -1,0 +1,29 @@
+{
+    "note": "Who speaks, and in what voice (SpeechQueue in the game, Tools/Voice/render_stock.py for the stock clips). id: the speaker (an officer's slug; wingman for any AI wingman). sound: radio (the wingman, over the comms) or intercom (the bridge officers, aboard). flite: the live voice on Windows and Linux (kal16 and slt are in the library; any other is a .flitevox file in Tools/Voice/flite/voices, beside the players as flite-voices; slt if it isn't there), with pitch and pace as multipliers. web: the browser voice wanted (male or female, picked by name: WebVoices), with webPitch and webRate. piper: the Piper voice the stock clips are recorded with (public domain or CC BY only: Tools/Voice/THIRD_PARTY_PIPER.txt), at length (Piper's length_scale), into Resources/<folder>. station: the station an officer's replies are for (Resources/Data/bridge_replies.json).",
+    "speakers": [
+        {"id": "wingman", "name": "Wingman", "station": "", "sound": "radio",
+         "flite": "kal16", "pitch": 1.0, "pace": 1.0,
+         "web": "male", "webPitch": 0.85, "webRate": 1.05,
+         "piper": "en_US-norman-medium", "length": 0.95, "folder": "WingmanVoice"},
+        {"id": "reyes", "name": "Sofia Reyes", "station": "helm", "sound": "intercom",
+         "flite": "slt", "pitch": 1.0, "pace": 0.95,
+         "web": "female", "webPitch": 1.0, "webRate": 0.98,
+         "piper": "en_GB-cori-high", "length": 1.0, "folder": "BridgeVoice/reyes"},
+        {"id": "haddad", "name": "Zara Haddad", "station": "tactical", "sound": "intercom",
+         "flite": "cmu_us_axb", "pitch": 0.9, "pace": 1.1,
+         "web": "female", "webPitch": 0.9, "webRate": 1.12,
+         "piper": "en_US-ljspeech-high", "length": 0.9, "folder": "BridgeVoice/haddad"},
+        {"id": "zhao", "name": "Mei Zhao", "station": "flight", "sound": "intercom",
+         "flite": "cmu_us_ljm", "pitch": 1.06, "pace": 1.12,
+         "web": "female", "webPitch": 1.12, "webRate": 1.1,
+         "piper": "en_US-kristin-medium", "length": 0.9, "folder": "BridgeVoice/zhao"},
+        {"id": "volkova", "name": "Nadia Volkova", "station": "ops", "sound": "intercom",
+         "flite": "cmu_us_eey", "pitch": 0.95, "pace": 0.97,
+         "web": "female", "webPitch": 0.95, "webRate": 1.0,
+         "piper": "en_GB-alba-medium", "length": 1.0, "folder": "BridgeVoice/volkova"},
+        {"id": "kahale", "name": "Leilani Kahale", "station": "comms", "sound": "intercom",
+         "flite": "cmu_us_slp", "pitch": 1.03, "pace": 0.95,
+         "web": "female", "webPitch": 1.05, "webRate": 0.95,
+         "piper": "en_US-kathleen-medium", "length": 1.05, "folder": "BridgeVoice/kahale"}
+    ]
+}

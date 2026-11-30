@@ -1,7 +1,8 @@
 #!/bin/sh
 # Cross-build bctts.dll (Windows x64) from Flite v2.2 + bctts.c with zig cc.
 # Usage: build_win.sh <zig.exe> <flite_src_dir> <bctts.c> <out_dir>
-# Runs in Git Bash on Windows (or any POSIX sh with a zig binary).
+# Runs in Git Bash on Windows (or any POSIX sh with a zig binary). No spaces in the paths: the
+# object list is split on them.
 set -eu
 ZIG=$1
 FLITE=$(cd "$2" && pwd); BCTTS=$(cd "$(dirname "$3")" && pwd)/$(basename "$3"); OUT=$(mkdir -p "$4" && cd "$4" && pwd)

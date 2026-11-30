@@ -1,0 +1,54 @@
+The bridge officers' live voices: CMU Flite clustergen voices built from the CMU ARCTIC speech
+databases by Carnegie Mellon University's Language Technologies Institute (festvox.org), loaded
+by the game's speech library (bctts, CMU Flite 2.2) at run time.
+
+Files (unmodified, as published for Flite 2.1's loadable voices, `make get_voices`):
+  cmu_us_ljm.flitevox   5,688,553 bytes  sha256 90b1c8b507912db357084e33ba8f83f015ae0268bb59fdd0a6298d1110fe23d2
+  cmu_us_eey.flitevox   6,092,398 bytes  sha256 875a9a6f7f3a746549138d5817bb49419ac1290a7023b014114f88bc68f0cab9
+  cmu_us_axb.flitevox   7,260,569 bytes  sha256 6d96bbf4e8ec686ee57d8cf6311ae6269d73c0a9e4fe52180468cfa1892b17ce
+  cmu_us_slp.flitevox   7,280,743 bytes  sha256 d5022f507d513b3dd78705f8e747015a4c933fdbd872f1c3057a5a9915b145d3
+from http://www.festvox.org/flite/packed/flite-2.1/voices/ (the "us_voices" list there).
+The fifth officer's voice, cmu_us_slt, is compiled into the library itself (Flite's
+lang/cmu_us_slt), under Flite's licence (THIRD_PARTY_FLITE.txt).
+
+The speakers (http://www.festvox.org/cmu_arctic/, "CMU ARCTIC additional databases"): ljm, eey
+and axb (Indian English) are female. slp (Indian English) is listed there as male, but its
+voice's median pitch measures 211 Hz (Tools/Voice/flite/test_tts.py), well inside a woman's range
+(the male kal16 measures 95 Hz).
+
+The CMU ARCTIC databases' licence is below, from cmu_us_clb_arctic/COPYING on festvox.org, word
+for word (cmu_us_slt_arctic/COPYING is the same but for its year, 2003). The additional
+databases' archives carry no licence file of their own; their voices are distributed by CMU
+with Flite, under Flite's licence (THIRD_PARTY_FLITE.txt).
+
+This voice is free for use for any purpose (commercial or otherwise)
+subject to the pretty light restrictions detailed below.
+
+############################################################################
+###                                                                       ##
+###                     Carnegie Mellon University                        ##
+###                         Copyright (c) 2005                            ##
+###                        All Rights Reserved.                           ##
+###                                                                       ##
+###  Permission to use, copy, modify,  and licence this software and its  ##
+###  documentation for any purpose, is hereby granted without fee,        ##
+###  subject to the following conditions:                                 ##
+###   1. The code must retain the above copyright notice, this list of    ##
+###      conditions and the following disclaimer.                         ##
+###   2. Any modifications must be clearly marked as such.                ##
+###   3. Original authors' names are not deleted.                         ##
+###                                                                       ##
+###  THE AUTHORS OF THIS WORK DISCLAIM ALL WARRANTIES WITH REGARD TO      ##
+###  THIS SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY   ##
+###  AND FITNESS, IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY         ##
+###  SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES            ##
+###  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN   ##
+###  AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,          ##
+###  ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF       ##
+###  THIS SOFTWARE.                                                       ##
+###                                                                       ##
+############################################################################
+###                                                                       ##
+###  See http://www.festvox.org/cmu_arctic/ for more details              ##
+###                                                                       ##
+############################################################################

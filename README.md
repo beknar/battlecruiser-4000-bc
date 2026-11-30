@@ -599,7 +599,8 @@ Enemy guns lead their target and have some spread. The enemies fly orbits around
 - **Help.** An on-screen help list shows only the controls that work on the current ship, and the
   text size can be changed.
 - **Pause menu.** Esc or P (Start on the pad) pauses the game and opens a menu with Resume,
-  Restart, Sound on/off, Co-op, the HUD's settings and Quit. Restart and Quit ask you to press
+  Restart, Sound on/off, Co-op, the HUD's settings, the voices (Wingman voice, Bridge crew
+  voice) and Quit. Restart and Quit ask you to press
   them a second time to confirm. The captain in command is shown below the menu (chosen on the
   start menu; she can't be changed once the game has started).
 - **Setting up the HUD.** In the pause menu, kept for next time:
@@ -2057,10 +2058,12 @@ In the web version, use the page's Full screen button rather than F11.
 The Windows players use DirectX 11, which is the stable choice on hybrid AMD + NVIDIA laptops.
 
 After a Windows or Linux build, `ThirdPartyNotices` puts the third-party licences beside the
-player (`THIRD_PARTY_FLITE.txt` for the wingman's live voice, `THIRD_PARTY_VOSK.txt` for the
-offline voice commands: Vosk, its model, and the MinGW runtime under the GCC Runtime Library
-Exception), and Vosk's model (`vosk-model`, 68 MB) from `Tools/Voice/vosk-model`. The web build
-has neither.
+player (`THIRD_PARTY_FLITE.txt` for the live voices: Flite and the CMU ARCTIC voices;
+`THIRD_PARTY_VOSK.txt` for the offline voice commands: Vosk, its model, and the MinGW runtime
+under the GCC Runtime Library Exception; `THIRD_PARTY_PIPER.txt` for the stock voice lines'
+Piper voices), Vosk's model (`vosk-model`, 68 MB) from `Tools/Voice/vosk-model`, and the bridge
+officers' voices (`flite-voices`, 26 MB) from `Tools/Voice/flite/voices`. The web build has only
+`THIRD_PARTY_PIPER.txt` (the stock lines are in every build).
 
 ## The web version
 
@@ -2517,25 +2520,69 @@ several wingmen it goes to the one last spoken to. A mark shows on the HUD while
 **The wingman's voice.** What an AI wingman says on the comms channel is also spoken over the
 radio in your game, one line after another (a line waiting more than 12 s is dropped). Turn it
 off with Wingman voice in the pause menu. The clean text is spoken, not the jammed text shown.
+- **One queue for every voice** (`SpeechQueue`): the wingman's and the bridge officers' lines
+  wait their turn together, so no two voices talk over each other. Urgent lines (a missile
+  inbound, the shields down) go to the front. Who speaks with which voice is in
+  `Resources/Data/speakers.json`, which the game and the recording tool both read.
+- **The bridge officers' voices:** each officer has a woman's voice of her own, and her own
+  pitch and pace, over a light intercom sound (a soft chime, a wider band than the radio's)
+  rather than the radio, since she's on the bridge. Turn them off with Bridge crew voice in
+  the pause menu (kept, like Wingman voice); their replies still show as text.
+
+  | Officer | Live voice (Flite) | Pitch, pace | Stock voice (Piper) |
+  |---|---|---|---|
+  | Reyes (helm) | `cmu_us_slt` | 1.0, 0.95 | `en_GB-cori-high` (public domain) |
+  | Haddad (tactical) | `cmu_us_axb` | 0.9, 1.1 | `en_US-ljspeech-high` (public domain) |
+  | Zhao (flight) | `cmu_us_ljm` | 1.06, 1.12 | `en_US-kristin-medium` (public domain) |
+  | Volkova (ops) | `cmu_us_eey` | 0.95, 0.97 | `en_GB-alba-medium` (CC BY 4.0) |
+  | Kahale (comms) | `cmu_us_slp` | 1.03, 0.95 | `en_US-kathleen-medium` (CC0, from a CC BY 4.0 base) |
+
 - **Stock phrases:** every line it always says the same way (its personality's lines, its fixed
   replies in `Resources/Data/wingman_replies.json`, and those naming a planet, moon or asteroid
   field; not stations, landmarks or wrecks, which the live voice says)
   was recorded ahead of time by `Tools/Voice/render_stock.py`. That's 171 small Ogg clips
   (2.4 MB) in `Resources/WingmanVoice`, with the radio's sound in them, since the web player has
   no audio filters. The voice is Piper's `en_US-norman-medium`, which is public domain. Run the
-  tool again (`--piper <piper.exe> --voice <onnx>`) after changing those lines; `--check` tells
-  you whether every line has its clip.
+  tool again (`--piper <piper.exe> --voice <onnx> --only wingman`) after changing those lines;
+  `--check` tells you whether every line has its clip.
+  - **The officers' stock lines** are their fixed replies (`Resources/Data/bridge_replies.json`,
+    under each station's name), recorded the same way, each in her own Piper voice, into
+    `Resources/BridgeVoice/<officer>` with the intercom's sound. Until that file exists they
+    have none, and everything they say is the live voice's.
+  - **Only Piper voices free to ship are used:** public domain, or CC BY with the credit in
+    `Tools/Voice/THIRD_PARTY_PIPER.txt` (which goes beside the players). Each one's model card
+    is kept in `Tools/Voice`. Voices that aren't free to ship (such as `en_US-lessac`, whose
+    licence is non-commercial) are never used.
+  - **Two of them need Piper 1.5 or later** (`en_GB-alba-medium` and `en_US-kathleen-medium`
+    were made with merged vowels), which comes as a Python package: give the tool a Python
+    with `piper-tts` installed as `--piper-python`, and a folder of the `.onnx` voices as
+    `--voices`. `--sample <folder>` records a line from each speaker, to listen to.
 - **The live voice:** any other line (numbers, people's names, an LLM's own words) is spoken as
   it comes in.
-  - **On Windows and Linux** it uses CMU Flite (BSD-style licence), built as a 4.7 MB native
-    library with its smallest voice, `cmu_us_kal16` (`Plugins/x86_64`, built by
-    `Tools/Voice/flite`; Flite's licence is beside it). It runs on a worker thread and takes
-    about 2 ms for a line, with the same radio sound put on in C#.
+  - **On Windows and Linux** it uses CMU Flite (BSD-style licence), built as a native library
+    (`Plugins/x86_64`, built by `Tools/Voice/flite`; Flite's licence is beside it) with two
+    voices in it: the wingman's `cmu_us_kal16` and the female `cmu_us_slt`. The other officers'
+    voices (four female CMU ARCTIC voices, 26 MB) are loaded from `.flitevox` files: from
+    `Tools/Voice/flite/voices` (Git LFS) in the editor, and from `flite-voices` beside the
+    players, put there by the build as Vosk's model is. Without them each officer speaks with
+    `slt`, at her own pitch and pace. It runs on a worker thread and takes about 2 ms for one of
+    the wingman's lines and 40–70 ms for an officer's, with the radio's or the intercom's sound
+    put on in C#.
+    - **The size:** the library is 7.5 MB on Windows and 8.6 MB on Linux (it was 4.7 MB with
+      kal16 alone). With the voices, the officers add 29.4 MB to a Windows player and 30.5 MB
+      to a Linux one (28.1 and 29.1 MiB).
+    - **After pulling a new library, restart Unity:** the editor keeps the old one loaded, and
+      the game won't call a library that isn't the one it was written for (it asks
+      `bctts_version` first, and stays quiet instead).
   - **On the web** it is the browser's own voice (`speechSynthesis`), which adds nothing to the
-    download, so it has no radio sound.
+    download, so it has no radio sound. The game picks the voice by name (`WebVoices`): a man's
+    for the wingman, and a woman's for each officer (Aria, Jenny, Zira, Samantha, Karen, Moira,
+    Tessa, Fiona, "Google UK English Female" and the like), a different one each where the
+    browser has enough. Where it hasn't, they share, each at her own pitch and rate.
   - A line is always spoken whole by one voice, stock or live. Help and the greeting, which
     are lists of orders to read, aren't spoken, and nothing is said while you hold push-to-talk.
-  - Flite's licence goes beside the Windows and Linux players as `THIRD_PARTY_FLITE.txt`.
+  - Flite's licence, with the CMU ARCTIC voices', goes beside the Windows and Linux players as
+    `THIRD_PARTY_FLITE.txt`.
 
 A message to it that isn't an order (`Wingman, how's it going?`) is talk. Its **chat mode**
 decides who answers talk:

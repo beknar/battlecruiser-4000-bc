@@ -1,0 +1,44 @@
+The game's stock voice lines (Resources/WingmanVoice, Resources/BridgeVoice) were recorded ahead
+of time with Piper (https://github.com/rhasspy/piper, https://github.com/OHF-Voice/piper1-gpl)
+by Tools/Voice/render_stock.py. Piper itself is not part of the game; the voices below are. Each
+is from https://huggingface.co/rhasspy/piper-voices, and its model card is kept beside the tool
+(Tools/Voice/piper_<voice>_MODEL_CARD.md). Only voices whose data and training are public domain
+or under Creative Commons Attribution are used; the credits those ask for are given here.
+
+The wingman: en_US-norman-medium
+  Dataset: recordings from LibriVox (https://librivox.org), public domain.
+  Voice trained by Bryce Beattie (https://brycebeattie.com/files/tts/).
+
+Lieutenant Sofia Reyes (helm): en_GB-cori-high
+  Dataset: the LibriVox recordings of Cori Samuel (https://librivox.org), public domain.
+  Voice trained from scratch by Bryce Beattie (https://brycebeattie.com/files/tts/).
+
+Lieutenant Commander Zara Haddad (tactical): en_US-ljspeech-high
+  Dataset: the LJ Speech Dataset (Keith Ito and Linda Johnson,
+  https://keithito.com/LJ-Speech-Dataset/), public domain.
+  Voice trained from scratch by Bryce Beattie (https://brycebeattie.com/files/tts/).
+
+Lieutenant Mei Zhao (flight): en_US-kristin-medium
+  Dataset: recordings from LibriVox (https://librivox.org), public domain.
+  Voice trained from scratch by Bryce Beattie (https://brycebeattie.com/files/tts/).
+
+Lieutenant Nadia Volkova (ops): en_GB-alba-medium
+  Dataset: the Alba speech corpus, Cassia Valentini-Botinhao and Junichi Yamagishi, University of
+  Edinburgh, 2019 (https://datashare.ed.ac.uk/handle/10283/3270), licensed under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/).
+  Finetuned from Piper's en_US-hifi_tts_92-medium base model (below).
+
+Ensign Leilani Kahale (comms): en_US-kathleen-medium
+  Dataset: the kathleen dataset (https://github.com/OHF-Voice/voice-datasets), CC0.
+  Finetuned from Piper's en_US-hifi_tts_92-medium base model (below).
+
+The base model of en_GB-alba-medium and en_US-kathleen-medium: en_US-hifi_tts_92-medium
+  Dataset: the Hi-Fi Multi-Speaker English TTS Dataset (Hi-Fi TTS), NVIDIA Corporation
+  (https://www.openslr.org/109/), licensed under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/): E. Bakhturina, V. Lavrukhin, B. Ginsburg and
+  Y. Zhang, "Hi-Fi Multi-Speaker English TTS Dataset", Interspeech 2021
+  (https://arxiv.org/abs/2104.01497). The voice is that of Cori Samuel, reader 92, from her
+  public-domain LibriVox recordings.
+
+Changes: the lines were spoken by these voices and then band-limited, compressed and given a
+radio's or an intercom's sound (Tools/Voice/render_stock.py).

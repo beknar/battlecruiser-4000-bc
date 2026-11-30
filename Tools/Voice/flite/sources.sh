@@ -29,6 +29,10 @@ lang/cmulex/cmu_lts_rules.c lang/cmulex/cmu_lts_model.c
 lang/cmulex/cmu_lex.c lang/cmulex/cmu_lex_entries.c lang/cmulex/cmu_lex_data.c lang/cmulex/cmu_postlex.c
 lang/cmu_us_kal16/cmu_us_kal16_diphone.c lang/cmu_us_kal16/cmu_us_kal16.c
 lang/cmu_us_kal16/cmu_us_kal16_lpc.c lang/cmu_us_kal16/cmu_us_kal16_res.c lang/cmu_us_kal16/cmu_us_kal16_residx.c
+lang/cmu_us_slt/cmu_us_slt.c lang/cmu_us_slt/cmu_us_slt_cg.c lang/cmu_us_slt/cmu_us_slt_cg_single_mcep_trees.c
+lang/cmu_us_slt/cmu_us_slt_cg_single_params.c lang/cmu_us_slt/cmu_us_slt_cg_durmodel.c lang/cmu_us_slt/cmu_us_slt_cg_phonestate.c
+lang/cmu_us_slt/cmu_us_slt_cg_f0_trees.c lang/cmu_us_slt/cmu_us_slt_spamf0_accent.c
+lang/cmu_us_slt/cmu_us_slt_spamf0_phrase.c lang/cmu_us_slt/cmu_us_slt_spamf0_accent_params.c
 "
-FLITE_INCS="-Iinclude -Isrc/audio -Isrc/regex -Ilang/usenglish -Ilang/cmulex -Ilang/cmu_us_kal16"
+FLITE_INCS="-Iinclude -Isrc/audio -Isrc/regex -Ilang/usenglish -Ilang/cmulex -Ilang/cmu_us_kal16 -Ilang/cmu_us_slt"
 FLITE_DEFS="-DCST_AUDIO_NONE -DCST_NO_SOCKETS"

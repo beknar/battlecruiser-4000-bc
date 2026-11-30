@@ -1,5 +1,5 @@
 // (a microphone of one's own, recognised by Vosk: the Windows and Linux players, and the editor
-// on either; the same guard as VoskRecognizer's and WingmanVoice.Live's, for this file only)
+// on either; the same guard as VoskRecognizer's and SpeechQueue.Live's, for this file only)
 #if UNITY_EDITOR_WIN || UNITY_EDITOR_LINUX || ((UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX) && !UNITY_EDITOR)
 #define CARRIER_LOCAL_MIC
 #endif

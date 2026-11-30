@@ -33,10 +33,10 @@ namespace CarrierGame.Demo
         // and kept for the game: its crew, parts and hold go with it)
         // (nor the captain: she is chosen on the start menu too, and stays for the game)
         // (the ship's paint can be changed, though: Paint opens the start menu's Customise step for it)
-        enum Item { Resume, Restart, Sound, Music, Song, Coop, Paint, HudCaptain, HudSize, HudFleet, Voice, Microphone, WingmanVoice, Quit }
+        enum Item { Resume, Restart, Sound, Music, Song, Coop, Paint, HudCaptain, HudSize, HudFleet, Voice, Microphone, WingmanVoice, BridgeVoice, Quit }
         // (the microphone's line only where one can be chosen, or the browser's default said: the
         // web, and Windows and Linux, where a device of one's own is heard by Vosk)
-        static readonly Item[] Items = new[] { Item.Resume, Item.Restart, Item.Sound, Item.Music, Item.Song, Item.Coop, Item.Paint, Item.HudCaptain, Item.HudSize, Item.HudFleet, Item.Voice, Item.Microphone, Item.WingmanVoice, Item.Quit }
+        static readonly Item[] Items = new[] { Item.Resume, Item.Restart, Item.Sound, Item.Music, Item.Song, Item.Coop, Item.Paint, Item.HudCaptain, Item.HudSize, Item.HudFleet, Item.Voice, Item.Microphone, Item.WingmanVoice, Item.BridgeVoice, Item.Quit }
             .Where(i => i != Item.Microphone || VoiceInput.MicMenu).ToArray();
 
         int selected;
@@ -99,6 +99,7 @@ namespace CarrierGame.Demo
                 case Item.Voice: return VoiceInput.MenuLine;
                 case Item.Microphone: return VoiceInput.MicLine;
                 case Item.WingmanVoice: return CarrierGame.Demo.WingmanVoice.MenuLine;
+                case Item.BridgeVoice: return CarrierGame.Voice.BridgeVoice.MenuLine;
                 default: return sure ? "Quit: press again to confirm" : "Quit";
             }
         }
@@ -121,6 +122,7 @@ namespace CarrierGame.Demo
                 case Item.Voice: VoiceInput.Toggle(); return;
                 case Item.Microphone: VoiceInput.StepMic(+1); return;
                 case Item.WingmanVoice: CarrierGame.Demo.WingmanVoice.Enabled = !CarrierGame.Demo.WingmanVoice.Enabled; return;
+                case Item.BridgeVoice: CarrierGame.Voice.BridgeVoice.Enabled = !CarrierGame.Voice.BridgeVoice.Enabled; return;
                 case Item.HudSize: HudSettings.NextSize(); return;   // (Enter: a step bigger, round to the smallest)
                 case Item.Resume: Close(); break;
                 case Item.Sound: SoundFX.Muted = !SoundFX.Muted; break;

@@ -364,7 +364,7 @@ namespace CarrierGame.Demo
             float steel0 = hold.Amount("SteelPlate");
             yield return Key(kb, K.Enter);
             Log($"  '{Notices.Last}'");
-            Check(salvage.Chosen == wreck && salvage.Working == wreck, $"Enter on it starts the salvage beam ({(salvage.Chosen != null ? salvage.Chosen.Name : "none")}); '{Notices.Last}'");
+            Check(salvage.Chosen == wreck && salvage.Working == wreck, $"Enter on it starts the salvage beam ({(salvage.Chosen != null ? salvage.Chosen.Name : "none")})");
             if (ModeMenu.IsOpen) yield return Key(kb, K.Tab);
             Shot("modes_wreck");
             yield return new WaitForSeconds(1.5f);

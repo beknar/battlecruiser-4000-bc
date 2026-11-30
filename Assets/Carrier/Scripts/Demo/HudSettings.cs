@@ -5,18 +5,19 @@ namespace CarrierGame.Demo
     /// <summary>
     /// How the HUD is set up, in the pause menu, kept for next time: the captain's portrait on
     /// the console shown or not; the HUD's size (everything drawn on screen, the same as the
-    /// +/- keys: smaller to see more of the game); and the fleet's ships' small panels shown or
-    /// not. Tests, reels and AI players use the defaults and keep nothing.
+    /// +/- keys: smaller to see more of the game); the fleet's ships' small panels shown or not;
+    /// and the bridge officers' cards (OfficerCard) shown, or their words as text only. Tests,
+    /// reels and AI players use the defaults and keep nothing.
     /// </summary>
     public static class HudSettings
     {
-        const string PrefCaptain = "hud.captain", PrefSize = "hud.size", PrefFleet = "hud.fleet";
+        const string PrefCaptain = "hud.captain", PrefSize = "hud.size", PrefFleet = "hud.fleet", PrefOfficers = "hud.officers";
 
         static bool loaded;
-        static bool showCaptain = true, fleetPanels = true;
+        static bool showCaptain = true, fleetPanels = true, showOfficers = true;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { loaded = false; showCaptain = true; fleetPanels = true; }
+        static void ResetStatics() { loaded = false; showCaptain = true; fleetPanels = true; showOfficers = true; }
 
         static void Load()
         {
@@ -27,6 +28,7 @@ namespace CarrierGame.Demo
             {
                 showCaptain = PlayerPrefs.GetInt(PrefCaptain, 1) != 0;
                 fleetPanels = PlayerPrefs.GetInt(PrefFleet, 1) != 0;
+                showOfficers = PlayerPrefs.GetInt(PrefOfficers, 1) != 0;
                 float size = PlayerPrefs.GetFloat(PrefSize, 1f);
                 if (size >= 0.5f && size <= 3f) Hud.UserScale = SizeAt(StepOf(size));
             }
@@ -40,6 +42,7 @@ namespace CarrierGame.Demo
             {
                 PlayerPrefs.SetInt(PrefCaptain, showCaptain ? 1 : 0);
                 PlayerPrefs.SetInt(PrefFleet, fleetPanels ? 1 : 0);
+                PlayerPrefs.SetInt(PrefOfficers, showOfficers ? 1 : 0);
                 PlayerPrefs.SetFloat(PrefSize, Hud.UserScale);
                 PlayerPrefs.Save();
             }
@@ -59,6 +62,14 @@ namespace CarrierGame.Demo
         {
             get { Load(); return fleetPanels; }
             set { Load(); fleetPanels = value; Save(); }
+        }
+
+        /// <summary>The bridge officers' cards shown when they speak (their portrait, name and
+        /// words), or not: their words as text only.</summary>
+        public static bool ShowOfficers
+        {
+            get { Load(); return showOfficers; }
+            set { Load(); showOfficers = value; Save(); }
         }
 
         /// <summary>The HUD's size, as a share of its own (Hud.UserScale).</summary>

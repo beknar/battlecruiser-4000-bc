@@ -592,6 +592,45 @@ Enemy guns lead their target and have some spread. The enemies fly orbits around
 
   Each captain has 26 pictures: calm, three steps each of smiling, determined, alarmed, wincing,
   intent, awed and sorrowful, and two steps each of blinking and talking.
+- **The bridge officers.** Each of the ship's five stations has an officer of her own, with her
+  portrait. She wears the captains' uniform with her station's colour of piping instead of their
+  orange:
+
+  | Station | Officer | Piping |
+  |---|---|---|
+  | Helm | Lieutenant Sofia Reyes | emerald green |
+  | Tactical | Lieutenant Commander Zara Haddad | crimson |
+  | Flight | Lieutenant Mei Zhao | yellow |
+  | Ops | Lieutenant Nadia Volkova | violet |
+  | Comms | Ensign Leilani Kahale | white |
+
+  - **Her card.** When an officer speaks, her card shows above the ship's console: her portrait,
+    her name, rank and station, and her line typed out (in step with her voice, when its length
+    is known). The card fades a few seconds after she finishes.
+  - **The animation** is the captain's (`PortraitAnimator`, which both use): she mouths the line
+    and blinks, and smiles, is determined or is alarmed with the news. A mood she has no
+    pictures for is shown as the nearest she has (a wince as alarm, intent as determination).
+  - **Taking turns.** When officers talk in turn, their cards take turns as well: each waits
+    until the line before it is said, and one waiting more than 12 s is dropped. An officer's
+    next line keeps her card up.
+  - **Her pictures.** Each officer has 14: calm, three steps each of smiling, determined and
+    alarmed, and two steps each of blinking and talking, in
+    `Assets/Carrier/Resources/Bridge` (`<officer>_neutral.jpg` and
+    `<officer>_<mood>_<step>.jpg`). They were made as the captains' were, by the scripts in
+    `Tools/Portraits`, which work against any InvokeAI server (`--host`, by default
+    192.168.1.35:9090):
+    - `officers.py` makes the base portrait with Juggernaut XL v9, gives her uniform her
+      station's colour with FLUX.1 Kontext dev (that is her calm face), and makes every step of
+      every expression as a Kontext edit of the calm face. `candidates` makes a few base
+      portraits to choose from, and `redo` makes one picture again with a new seed (an edit
+      now and then moves her head, makes it bigger, or barely changes her face). `made.json`
+      records the seed of every picture in the game;
+    - `align.py` lines each picture up with her calm face (OpenCV: on the background and
+      uniform, or on her head, whichever leaves her head stiller), crops the captains'
+      head-and-shoulders framing and writes the 384x384 JPEGs (quality 90) into the game. It
+      calls out any step whose head still moves, and prints where her eyes and mouth are, for
+      `Officer.Roster`;
+    - `preview.py` makes a contact sheet of them all, to look over.
 - **Camera.** The orbit camera can be dragged with the mouse or turned with the right stick, and it
   zooms.
 - **Gamepad.** A connection toast appears when a pad is plugged in or unplugged, and the pad rumbles
@@ -611,6 +650,8 @@ Enemy guns lead their target and have some spread. The enemies fly orbits around
     everything drawn on screen, smaller to see more of the game, or bigger, in steps of 15%
     from 55% to 295% (100% always one of them). Enter on the row goes a size up, round to the
     smallest after the biggest. The pause menu itself never grows past the screen's height.
+  - **The bridge officers** shown, or text only: without their cards, what the officers say is
+    still shown as text.
   - **The fleet's panels** shown or hidden: down the right side, below the target's, a small
     panel for each ship of the fleet with her name, her state (under fire, engaged, under tow
     or all clear, the panel's edge coloured to match), her hull and shield, her guns (how many,
@@ -2009,6 +2050,8 @@ In the web version, use the page's Full screen button rather than F11.
 - `Assets/Carrier/Resources/Captains`: the five captains' portraits, 26 each
   (`<captain>_neutral.jpg` and `<captain>_<expression>_<step>.jpg`), generated as described
   under The captain
+- `Assets/Carrier/Resources/Bridge`: the five bridge officers' portraits, 14 each, made by
+  `Tools/Portraits` as described under The bridge officers
 - `Assets/Carrier/Shaders`: the shield bubble and planet atmosphere shaders (URP, additive)
 - `Assets/Carrier/Editor`: `CarrierBuilder` generates the materials, prefabs, breakup chunks and
   scene; `CarrierPlayerBuild` builds the Windows, web and Linux players; `CarrierCommandWatcher` runs builds from
@@ -2034,6 +2077,7 @@ In the web version, use the page's Full screen button rather than F11.
   CIWS, beam emitter, carrier parts, the refineries, factories and landing pad) and preview
   renders, and the pictures of the refined materials and ship parts (`build_goods.py`)
 - `Tools/Textures`: the script that makes the industrial sites' textures
+- `Tools/Portraits`: the scripts that make the bridge officers' portraits on an InvokeAI server
 - `Assets/Carrier/Scripts/Industry`: the industry: its data, the sites' storage and production
   lines (`IndustryLedger`), the parts fitted to a frigate (`ShipFittings`) and the save
 - `Assets/Carrier/Scripts/World`: the world's clock and memory (`WorldState`), the places

@@ -17,7 +17,11 @@ Reads the lines from the game's own data:
       systems (Data/star_system.json, Data/nine_hells.json);
   - each officer: Resources/Data/bridge_replies.json, when there is one: every line under her
     station's name or her own (a key "helm" or "reyes", or an object whose "station" or
-    "officer" is one of them), with no blanks, or only {place} or {field} (as above). Until that
+    "officer" is one of them), with no blanks, or only {place} or {field} (as above). A line
+    under a "key" (bridge_replies.json's) has its {place} filled only with the names it can
+    really take (PLACE_FOR: a warp's with every place, a landing's with the planets and moons,
+    a mining run's with the asteroid fields), and one whose key isn't there (a station docked
+    at, a point of interest flown to: names the data hasn't got) is the live voice's. Until that
     file exists the officers have no clips (their every line is the live voice's).
 Each is spoken by Piper, given its speaker's sound (the wingman's radio: band-limited, a little
 compressed, a squelch of static at each end; an officer's intercom: a light chime, a wider band;
@@ -232,28 +236,67 @@ def officer_lines(sp, data=None):
     found = []
     skip = {"note", "notes", "title", "station", "officer", "id", "key", "name", "rank", "manner"}
 
-    def walk(o, ours):
+    def walk(o, ours, line_key):
         if isinstance(o, dict):
             named = str(o.get("station") or o.get("officer") or "").lower()
             if named:
                 ours = named in mine
+            if isinstance(o.get("key"), str):
+                line_key = o["key"]
             for k, v in o.items():
                 kl = str(k).lower()
                 if kl in skip:
                     continue
-                walk(v, (kl in mine) if kl in who else ours)
+                walk(v, (kl in mine) if kl in who else ours, line_key)
         elif isinstance(o, list):
             for v in o:
-                walk(v, ours)
+                walk(v, ours, line_key)
         elif isinstance(o, str) and ours and o.strip():
-            found.append(o.strip())
+            found.append((o.strip(), line_key))
 
-    walk(data, False)
-    names, fields = places() if any(BLANK.search(l) for l in found) else ([], [])
+    walk(data, False, None)
+    names, fields = places() if any(BLANK.search(l) for l, _ in found) else ([], [])
     out = []
-    for line in found:
-        expand(line, out, names, fields)
+    for line, line_key in found:
+        if line_key is None or "{place}" not in line:
+            expand(line, out, names, fields)
+        elif line_key in PLACE_FOR:
+            expand(line, out, PLACE_FOR[line_key](names, fields), fields)
+        # (a {place} the data doesn't name, a station or a point of interest: the live voice's)
     return unique(out)
+
+
+def bodies():
+    """The planets and moons of the star systems a ship can land on (not the gas and ice giants)."""
+    out = set()
+    for f in SYSTEMS:
+        with open(f, encoding="utf-8") as fh:
+            d = json.load(fh)
+        for kind in ("planets", "moons"):
+            for b in d.get(kind, []):
+                if isinstance(b, dict) and b.get("name") and b.get("surface") not in ("GasGiant", "IceGiant"):
+                    out.add(b["name"].strip())
+    return sorted(out)
+
+
+def mining_places(fields):
+    """What a mining run's {place} is (BridgeCrew.Mine): a field, or the nearest one, and either
+    for the most valuable ore."""
+    plain = list(fields) + ["the nearest asteroid field"]
+    return plain + [p + " for the most valuable ore" for p in plain]
+
+
+# For a bridge_replies.json line with {place}, by its key: the names the game fills it with
+# (BridgeCrew). A warp is to any place, a landing on a planet or a moon, a mining run at a field.
+# Any other key's {place} (a station docked at, a point of interest flown to: not in the data)
+# is the live voice's, and so is "already_there" (rarely said: 123 clips the officers can spare).
+PLACE_FOR = {
+    "ack_goto": lambda names, fields: names,
+    "done_goto": lambda names, fields: names,
+    "ack_land": lambda names, fields: bodies(),
+    "done_land": lambda names, fields: bodies(),
+    "ack_mine": lambda names, fields: mining_places(fields),
+}
 
 
 def lines_for(sp):

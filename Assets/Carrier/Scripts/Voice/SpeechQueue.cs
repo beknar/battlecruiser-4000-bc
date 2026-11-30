@@ -33,8 +33,13 @@ namespace CarrierGame.Voice
         /// and what. For the HUD's card, which shows while she talks.</summary>
         public static event Action<string, string> Speaking;
 
+        /// <summary>A line taken off without being said: who and what, and whether it was too old
+        /// (waiting more than MaxWait: old news) rather than hushed or with no voice here to say
+        /// it (the web without speech, or no live voice). For the HUD's card, which shows it then.</summary>
+        public static event Action<string, string, bool> Unsaid;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Instance = null; Speaking = null; }
+        static void ResetStatics() { Instance = null; Speaking = null; Unsaid = null; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -49,14 +54,18 @@ namespace CarrierGame.Voice
         /// <summary>Say a line, in its speaker's voice, after those already waiting (an urgent
         /// one before any that aren't). The speaker is "wingman:&lt;name&gt;" for a wingman, an
         /// officer's slug ("reyes") for an officer. Nothing if there's no queue, the speaker's
-        /// voice is turned off, or the speaker isn't known.</summary>
-        public static void Say(string speaker, string text, bool urgent = false)
-        {
-            if (Instance != null) Instance.Add(speaker, text, urgent);
-        }
+        /// voice is turned off, or the speaker isn't known. True if the line is waiting its turn
+        /// (Speaking is raised as it starts, or Unsaid if it never does).</summary>
+        public static bool Say(string speaker, string text, bool urgent = false) =>
+            Instance != null && Instance.Add(speaker, text, urgent);
 
         /// <summary>Who is speaking now (as given to Say; null: nobody).</summary>
         public static string CurrentSpeaker => Instance != null ? Instance.NowSpeaker : null;
+
+        /// <summary>How long the line being spoken now takes to say, in seconds (0: nobody is
+        /// speaking, or it isn't known: the browser's voice). Set before Speaking is raised, so
+        /// the HUD's card can type the line out in step with it.</summary>
+        public static float CurrentSeconds => Instance != null && Instance.NowSpeaker != null ? Instance.NowSeconds : 0f;
 
         /// <summary>Is this speaker speaking now: an officer by her slug, a wingman as
         /// "wingman:&lt;name&gt;", or "wingman" for any wingman.</summary>
@@ -132,6 +141,8 @@ namespace CarrierGame.Voice
         /// <summary>The line being spoken now, and its speaker (null: none).</summary>
         public string NowLine { get; private set; }
         public string NowSpeaker { get; private set; }
+        /// <summary>How long the line being spoken now takes, in seconds (0: not known).</summary>
+        public float NowSeconds { get; private set; }
         /// <summary>The lines waiting (for the tests).</summary>
         public int Waiting => queue.Count;
         float liveUntil;
@@ -175,17 +186,18 @@ namespace CarrierGame.Voice
         /// <summary>Is this speaker's voice on (the pause menu's Wingman voice, or Bridge crew voice).</summary>
         static bool On(string speaker) => Speakers.Id(speaker) == Speakers.Wingman ? WingmanVoice.Enabled : BridgeVoice.Enabled;
 
-        /// <summary>Say a line in this queue (SpeechQueue.Say is the game's own queue's).</summary>
-        public void Add(string speaker, string text, bool urgent = false)
+        /// <summary>Say a line in this queue (SpeechQueue.Say is the game's own queue's). True if
+        /// it's waiting its turn (false: nothing to say, an unknown speaker, or that voice off).</summary>
+        public bool Add(string speaker, string text, bool urgent = false)
         {
-            if (string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(speaker)) return;
+            if (string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(speaker)) return false;
             var voice = Speakers.For(speaker);
             if (voice == null)
             {
                 if (unknown.Add(speaker)) Debug.LogWarning($"[Voice] no voice for the speaker \"{speaker}\" (Resources/Data/speakers.json)");
-                return;
+                return false;
             }
-            if (!On(speaker)) return;
+            if (!On(speaker)) return false;
             text = text.Trim();
             var clip = StockVoice.Clip(voice.folder, text);
             queue.Add(new Line
@@ -194,6 +206,7 @@ namespace CarrierGame.Voice
                 // (no stock clip: the live voice starts on it now, so it's ready by its turn)
                 ticket = clip == null ? LiveSubmit(voice, text) : -1,
             });
+            return true;
         }
 
         void Play(AudioClip clip)
@@ -214,29 +227,41 @@ namespace CarrierGame.Voice
         /// <summary>The wingman's lines, or the officers', stopped and dropped (its voice turned off).</summary>
         public void Hush(bool wingman, bool bridge)
         {
-            foreach (var w in queue.Remove(l => Speakers.Id(l.speaker) == Speakers.Wingman ? wingman : bridge)) LiveForget(w.ticket);
+            foreach (var w in queue.Remove(l => Speakers.Id(l.speaker) == Speakers.Wingman ? wingman : bridge)) Gone(w, false);
             if (NowSpeaker != null && (nowWingman ? wingman : bridge))
             {
                 if (source != null) source.Stop();
                 LiveStop();
                 NowSpeaker = null;
                 NowLine = null;
+                NowSeconds = 0f;
             }
         }
 
-        void Started(Line w)
+        /// <summary>A line started: `seconds` is how long it takes to say (0: not known).</summary>
+        void Started(Line w, float seconds)
         {
             NowSpeaker = w.speaker;
             NowLine = w.text;
+            NowSeconds = Mathf.Max(0f, seconds);
             nowWingman = Speakers.Id(w.speaker) == Speakers.Wingman;
             try { Speaking?.Invoke(w.speaker, w.text); }
+            catch (Exception e) { Debug.LogException(e); }
+        }
+
+        /// <summary>A line taken off without being said (`stale`: it waited too long): the live
+        /// voice told to forget it, and Unsaid raised.</summary>
+        void Gone(Line w, bool stale)
+        {
+            LiveForget(w.ticket);
+            try { Unsaid?.Invoke(w.speaker, w.text, stale); }
             catch (Exception e) { Debug.LogException(e); }
         }
 
         void Update()
         {
             // (lines waiting too long dropped, whatever is speaking)
-            foreach (var w in queue.DropOld(Time.unscaledTime)) LiveForget(w.ticket);
+            foreach (var w in queue.DropOld(Time.unscaledTime)) Gone(w, true);
             if (LiveBusy)
             {
                 // (the browser's voice muted with the game, and given up on if it never says it's done)
@@ -246,6 +271,7 @@ namespace CarrierGame.Voice
             if (source.isPlaying) return;
             NowSpeaker = null;
             NowLine = null;
+            NowSeconds = 0f;
             // (not over the player while they're talking)
             if (VoiceInput.Now == VoiceInput.State.Listening) return;
             while (queue.Count > 0)
@@ -256,15 +282,16 @@ namespace CarrierGame.Voice
                     queue.Take();
                     Play(w.clip);
                     StockSpoken++;
-                    Started(w);
+                    Started(w, w.clip.length);
                     return;
                 }
                 switch (LiveTake(w, out var live))
                 {
                     case Live.Waiting: return;   // (still being made: a moment)
-                    case Live.Clip: queue.Take(); Play(live); LiveSpoken++; Started(w); return;
-                    case Live.Spoken: queue.Take(); LiveSpoken++; Started(w); liveUntil = Time.unscaledTime + 3f + 0.12f * w.text.Length; return;
-                    default: queue.Take(); continue;   // (no live voice here: shown, not said)
+                    case Live.Clip: queue.Take(); Play(live); LiveSpoken++; Started(w, live.length); return;
+                    // (the browser's own voice: how long it takes isn't known)
+                    case Live.Spoken: queue.Take(); LiveSpoken++; Started(w, 0f); liveUntil = Time.unscaledTime + 3f + 0.12f * w.text.Length; return;
+                    default: queue.Take(); Gone(w, false); continue;   // (no live voice here: shown, not said)
                 }
             }
         }

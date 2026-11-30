@@ -11,10 +11,13 @@ namespace CarrierGame.Demo
     /// the Inner Belt"), and, in an order to hand over credits or ore, the amount as figures ("give
     /// me two thousand credits": "give me 2000 credits"; anywhere else a number word is left alone,
     /// as in a ship's name, "Snare Two"). The bot reads the rest as it reads typed orders.
+    /// Words for the bridge crew ("Helm, dock") aren't sent: Route gives them to the crew first,
+    /// with the stations' names put right where they were misheard (FixCall: "health, dock").
     /// </summary>
     public static class VoiceCommand
     {
         static readonly HashSet<string> Filler = new HashSet<string> { "um", "umm", "uh", "uhh", "er", "erm", "ah", "hmm", "mm" };
+        static readonly HashSet<string> Dangling = new HashSet<string> { "the", "a", "an" };
 
         static readonly Dictionary<string, int> Ones = new Dictionary<string, int>
         {
@@ -120,6 +123,248 @@ namespace CarrierGame.Demo
 
         static bool IsOrderWords(string words) =>
             !string.IsNullOrWhiteSpace(words) && (CoopBot.Clauses(CoopBot.Plain(words)) != null || CoopBot.ParseOrder(words) != null);
+
+        // ------------------------------------------------------------ the bridge crew
+
+        /// <summary>Who spoken words are for: the bridge crew, an AI wingman, or nobody there is.</summary>
+        public enum Hearer { Nobody, Crew, Wingman }
+
+        /// <summary>
+        /// Of the recogniser's guesses at what was said (best first), who it's for and the words
+        /// to give them: the bridge crew first (`crew`: there's one aboard; BridgeCrew takes the
+        /// words in the player's own game), then a wingman (`words` is then the message to send,
+        /// as ToChat makes it). The first guess that is an order for either is taken, the crew's
+        /// with the station words' mishearings put right ("health, dock" is "Helm, dock":
+        /// FixCall). With none an order, the first guess goes to the crew if it calls a station or
+        /// an officer (she asks to say it again), or whatever it is in single player (`alone`:
+        /// every line is the crew's, as there's no one else to talk to); else to a wingman, as
+        /// it was said. Nobody: nothing heard, or no crew and no wingman (`bots` empty) to give it
+        /// to. `to`: the wingman it went to; `corrected`: what was put right (null: nothing).
+        /// </summary>
+        public static Hearer Route(IList<string> guesses, bool crew, bool alone, IList<string> bots, string lastSpokenTo,
+                                   out string words, out string to, out string corrected, IList<string> people = null)
+        {
+            words = null;
+            to = null;
+            corrected = null;
+            var heard = (guesses ?? new string[0]).Select(Clean).Where(g => g.Length > 0).ToList();
+            if (heard.Count == 0) return Hearer.Nobody;
+            bool wingmen = bots != null && bots.Count > 0;
+            for (int i = 0; i < heard.Count; i++)
+            {
+                string g = heard[i];
+                // (a guess other than the first: said, as it was heard otherwise)
+                string other = i == 0 ? null : $"\"{heard[0]}\" as \"{g}\"";
+                if (crew)
+                {
+                    string c = FixCall(g, alone, out string fix);
+                    if (IsCrewOrder(c, alone)) { words = c; corrected = fix ?? other; return Hearer.Crew; }
+                }
+                if (wingmen)
+                {
+                    string msg = ToChat(g, bots, lastSpokenTo, out string t, out string fix, people);
+                    if (msg != null && IsOrder(msg, bots)) { words = msg; to = t; corrected = fix ?? other; return Hearer.Wingman; }
+                }
+            }
+            // (none an order: the first, as it was heard, to whoever it was for)
+            if (crew)
+            {
+                string c = FixCall(heard[0], alone, out string fix);
+                if (alone || BridgeOrders.AddressedPart(c, out _) != null) { words = c; corrected = fix; return Hearer.Crew; }
+            }
+            if (!wingmen) return Hearer.Nobody;
+            words = ToChat(heard[0], bots, lastSpokenTo, out to, out corrected, people);
+            return words == null ? Hearer.Nobody : Hearer.Wingman;
+        }
+
+        /// <summary>Are these words an order the crew understands (BridgeOrders.Read; `alone`:
+        /// single player, where a line needn't call a station first)?</summary>
+        public static bool IsCrewOrder(string words, bool alone)
+        {
+            var h = BridgeOrders.Read(words, alone);
+            return h != null && h.Understood;
+        }
+
+        // What a recogniser has heard (Windows' dictation, the browser's) for the words that call
+        // a station or an officer, and the word meant. Whole words at the start of a line only
+        // (after a greeting, if there is one), with an order after them; never in a line that is
+        // an order as it is. (Vosk hears only the words it's given: of these it needs only the
+        // names its model hasn't got, which it's given as the nearest it has: SaidAs.)
+        static readonly (string heard, string meant)[] CallMishearings =
+        {
+            ("health", "helm"), ("elm", "helm"), ("film", "helm"), ("helms", "helm"),
+            ("tactful", "tactical"), ("practical", "tactical"), ("tactic", "tactical"), ("tactics", "tactical"), ("tactile", "tactical"),
+            ("fight", "flight"), ("fright", "flight"), ("flights", "flight"),
+            ("hops", "ops"), ("opps", "ops"), ("oops", "ops"), ("opts", "ops"),
+            ("calms", "comms"), ("comes", "comms"), ("coms", "comms"), ("comm", "comms"), ("commas", "comms"),
+            ("hadad", "haddad"), ("zhou", "zhao"),
+            // (Vosk's, as its grammar has them: SaidAs)
+            ("volkov", "volkova"), ("folk over", "volkova"), ("kahala", "kahale"), ("cahill", "kahale"),
+        };
+
+        static List<(string heard, string meant)> callFixes;
+
+        /// <summary>CallMishearings, and each surname's after her rank or her first name
+        /// ("lieutenant volkov": "lieutenant volkova").</summary>
+        static List<(string heard, string meant)> CallFixes
+        {
+            get
+            {
+                if (callFixes != null) return callFixes;
+                var l = new List<(string heard, string meant)>(CallMishearings);
+                foreach (var call in BridgeOrders.CallWords)
+                    foreach (var (heard, meant) in CallMishearings)
+                        if (call != meant && call.EndsWith(" " + meant, System.StringComparison.Ordinal))
+                            l.Add((call.Substring(0, call.Length - meant.Length) + heard, call));
+                return callFixes = l.OrderByDescending(m => m.heard.Length).ToList();
+            }
+        }
+
+        // The crew's words Vosk's small model hasn't got, as its grammar has them: the nearest it
+        // has, as Piper's voices were heard saying them (they come back as mishearings, above, and
+        // are put right), or another way to say them ("drop ships"; the wingman's target as "what
+        // the wingman is targeting": it has no "wingman's").
+        static readonly (string written, string[] said)[] SaidAs =
+        {
+            ("volkova", new[] { "volkov", "folk over" }), ("kahale", new[] { "kahala", "cahill" }), ("dropships", new[] { "drop ships" }),
+            ("the wingman's", new[] { "what the wingman is targeting" }),
+        };
+
+        /// <summary>A line with a known mishearing of a station's or an officer's name at its
+        /// start put right ("health, dock": "Helm, dock"; "hey tactful, fire missiles": "hey
+        /// Tactical, fire missiles"), if the line isn't an order as it is (the crew's, or a
+        /// wingman's) and is the crew's order put right; else as it was. `alone`: single player.
+        /// `corrected` says what was changed (null: nothing).</summary>
+        public static string FixCall(string said, bool alone, out string corrected)
+        {
+            corrected = null;
+            string w = (said ?? "").Trim();
+            if (w.Length == 0 || IsCrewOrder(w, alone) || IsOrderWords(w)) return said;
+            // (after a greeting: "hey health, dock")
+            string lead = "", body = w;
+            foreach (var g in CoopWire.Greetings)
+                if (w.Length > g.Length && w.StartsWith(g, System.StringComparison.OrdinalIgnoreCase) && !char.IsLetterOrDigit(w[g.Length]))
+                {
+                    lead = w.Substring(0, g.Length) + " ";
+                    body = w.Substring(g.Length).TrimStart(',', ' ', '!');
+                    break;
+                }
+            string lb = body.ToLowerInvariant();
+            // (a "the" heard before the call: "the helm, dock")
+            if (lb.StartsWith("the ", System.StringComparison.Ordinal))
+            {
+                string put = lead + body.Substring(4).TrimStart();
+                if (BridgeOrders.AddressedPart(put, out _) != null && IsCrewOrder(put, alone)) { corrected = "\"the\" left out"; return put; }
+            }
+            foreach (var (heard, meant) in CallFixes)
+            {
+                if (!lb.StartsWith(heard, System.StringComparison.Ordinal)) continue;
+                // (the whole word: "elmer" isn't "elm"; "health's" isn't a call)
+                if (lb.Length > heard.Length && (char.IsLetterOrDigit(lb[heard.Length]) || lb[heard.Length] == '\'')) continue;
+                string rest = body.Substring(heard.Length);
+                if (rest.Trim(' ', ',', ':', ';', '.', '!', '?').Length == 0) continue;
+                string put = lead + Capital(meant) + rest;
+                if (!IsCrewOrder(put, alone)) continue;
+                corrected = $"\"{body.Substring(0, heard.Length)}\" as \"{meant}\"";
+                return put;
+            }
+            return said;
+        }
+
+        /// <summary>The crew's orders as they're said (the help text's, BridgeOrders.Help, its
+        /// blanks filled: each place, each ore, the wingman, a wingman's order to pass on), with
+        /// "belay that", "I have the helm" and the like. `withPlaces`: with an order for each
+        /// place ("warp to Gilgal"); `expanded`: with one for each ore and each message.</summary>
+        static List<string> CrewOrders(IEnumerable<string> places, bool withPlaces, bool expanded)
+        {
+            var list = new List<string> { "belay that", "belay", "cancel", "cancel that", "as you were", "I have the helm", "help", "status", "report" };
+            var placeList = (places ?? new string[0]).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).ToList();
+            foreach (var h in BridgeOrders.Help)
+            {
+                string say = h.say;
+                if (say.Contains("<name>")) continue;            // (a target's name: not known ahead)
+                if (say.Contains("<ship>")) { list.Add(say.Replace("<ship>", "the wingman")); list.Add(say.Replace("<ship>", "wingman")); continue; }
+                if (say.Contains("<place>"))
+                {
+                    if (!withPlaces) continue;
+                    foreach (var p in placeList)
+                    {
+                        list.Add(say.Replace("<place>", p));
+                        if (!p.StartsWith("The ", System.StringComparison.OrdinalIgnoreCase)) list.Add(say.Replace("<place>", "the " + p));
+                    }
+                    continue;
+                }
+                if (say.Contains("<ore>"))
+                {
+                    if (expanded) foreach (var ore in Ores) list.Add(say.Replace("<ore>", ore));
+                    continue;
+                }
+                if (say.Contains("<message>"))
+                {
+                    if (expanded) foreach (var o in Passed) { list.Add(say.Replace("<message>", o)); list.Add(say.Replace("<message>", "to " + o)); }
+                    continue;
+                }
+                list.Add(say);
+            }
+            return list;
+        }
+
+        // (the ores an order may name, as they're said, and the wingman's orders comms passes on)
+        static readonly string[] Ores = { "platinum", "gold", "silver", "iron", "palladium", "iridium", "diamonds", "helium three", "deuterium", "uranium", "water" };
+        static readonly string[] Passed = { "follow me", "hold", "attack", "dock", "mine", "sell the ore", "regroup", "status" };
+
+        /// <summary>Phrases for the bridge crew: every way to call it (alone), each of its orders
+        /// alone and after "then", each order after each call, and the places' orders after the
+        /// helm's calls. `vosk`: for Vosk's grammar (VoskRecognizer), every way to call the crew
+        /// (the ranks and full names too), with the words its model hasn't got said as it has
+        /// them (SaidAs); else, for Windows' keywords, the stations' words and the surnames.</summary>
+        public static List<string> CrewPhrases(IEnumerable<string> places, bool vosk)
+        {
+            var list = new List<string>();
+            var calls = BridgeOrders.CallWords
+                // ("lt reyes": written, not said)
+                .Where(c => !c.StartsWith("lt ", System.StringComparison.Ordinal))
+                .Where(c => vosk || c == "bridge" || Officer.Roster.Any(o => BridgeOrders.WordsFor(o.station).Contains(c) || BridgeOrders.Surname(o).ToLowerInvariant() == c))
+                .ToList();
+            var placeList = (places ?? new string[0]).ToList();
+            var orders = CrewOrders(placeList, false, false);
+            var everyOrder = CrewOrders(placeList, true, true);
+            list.AddRange(calls);
+            list.AddRange(everyOrder);
+            foreach (var o in everyOrder) list.Add("then " + o);
+            foreach (var c in calls)
+                foreach (var o in orders) list.Add(c + " " + o);
+            // (the places: after the helm's own calls, and "bridge")
+            var helm = calls.Where(c => c == "bridge" || BridgeOrders.WordsFor(Station.Helm).Contains(c) || c.EndsWith(BridgeOrders.Surname(Officer.For(Station.Helm)).ToLowerInvariant())).ToList();
+            foreach (var o in everyOrder.Except(CrewOrders(placeList, false, true)))
+                foreach (var c in helm) list.Add(c + " " + o);
+            return vosk ? list.SelectMany(ForVosk).ToList() : list;
+        }
+
+        /// <summary>A phrase as Vosk's grammar has it: with the crew's words its model hasn't got
+        /// said as it has them (SaidAs: "Volkova, dock" is "volkov, dock" and "folk over, dock");
+        /// most phrases have one way (as they are), a few two.</summary>
+        public static List<string> ForVosk(string phrase)
+        {
+            var ways = new List<string> { phrase ?? "" };
+            foreach (var (written, instead) in SaidAs)
+            {
+                var rx = SaidAsRx(written);
+                if (!rx.IsMatch(ways[0])) continue;
+                ways = ways.SelectMany(q => instead.Select(i => rx.Replace(q, i))).ToList();
+            }
+            return ways;
+        }
+
+        static readonly Dictionary<string, System.Text.RegularExpressions.Regex> saidAsRx = new Dictionary<string, System.Text.RegularExpressions.Regex>();
+
+        static System.Text.RegularExpressions.Regex SaidAsRx(string written)
+        {
+            if (!saidAsRx.TryGetValue(written, out var rx))
+                saidAsRx[written] = rx = new System.Text.RegularExpressions.Regex(@"\b" + System.Text.RegularExpressions.Regex.Escape(written) + @"(?![\w'])",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            return rx;
+        }
 
         // ------------------------------------------------------------ mishearings
 
@@ -267,8 +512,8 @@ namespace CarrierGame.Demo
             return d[a.Length, b.Length];
         }
 
-        /// <summary>The words without the filler, the punctuation a recogniser adds at the end, or
-        /// doubled spaces.</summary>
+        /// <summary>The words without the filler, the punctuation a recogniser adds at the end, a
+        /// "the" or "a" left hanging at the end, or doubled spaces.</summary>
         public static string Clean(string heard)
         {
             if (string.IsNullOrWhiteSpace(heard)) return "";
@@ -280,6 +525,8 @@ namespace CarrierGame.Demo
                 if (Filler.Contains(w.Trim(',', '.', '!', '?').ToLowerInvariant())) continue;
                 words.Add(w);
             }
+            // (a "the" or "a" left hanging at the end: a breath heard as a word, "navigation undock the")
+            while (words.Count > 1 && Dangling.Contains(words[words.Count - 1].Trim(',', '.', '!', '?').ToLowerInvariant())) words.RemoveAt(words.Count - 1);
             return string.Join(" ", words).TrimEnd('.', '!', '?', ',', ' ');
         }
 
@@ -355,8 +602,18 @@ namespace CarrierGame.Demo
 
         /// <summary>Phrases for an offline keyword recogniser (Windows without dictation): each
         /// order, alone and after each wingman's name (and "all ships"), and "mine at", "warp to"
-        /// each place, with and without "the".</summary>
+        /// each place, with and without "the"; and the bridge crew's (CrewPhrases: each station
+        /// and officer by her surname, with each of the crew's orders).</summary>
         public static string[] Phrases(IEnumerable<string> bots, IEnumerable<string> places)
+        {
+            places = (places ?? new string[0]).ToList();
+            var list = new HashSet<string>(WingmanPhrases(bots, places));
+            foreach (var p in CrewPhrases(places, false)) list.Add(p);
+            return list.ToArray();
+        }
+
+        /// <summary>The wingman's phrases of Phrases.</summary>
+        static string[] WingmanPhrases(IEnumerable<string> bots, IEnumerable<string> places)
         {
             var list = new HashSet<string>();
             var calls = new List<string> { "", "all ships " };
@@ -382,10 +639,13 @@ namespace CarrierGame.Demo
         /// <summary>Phrases for the offline recogniser that takes a grammar (Vosk, VoskRecognizer):
         /// those of Phrases, "give me ... credits" with the usual amounts, and "then" before each
         /// order. It learns from them which words follow which, so orders put together from them
-        /// ("warp to Heaven then dock") are heard too.</summary>
+        /// ("warp to Heaven then dock") are heard too. The bridge crew's are there by every way
+        /// to call her (CrewPhrases): "Lieutenant Reyes, dock", "Bridge, status report".</summary>
         public static string[] GrammarPhrases(IEnumerable<string> bots, IEnumerable<string> places)
         {
-            var list = new List<string>(Phrases(bots, places));
+            places = (places ?? new string[0]).ToList();
+            var list = new List<string>(Phrases(bots, places).SelectMany(ForVosk));
+            list.AddRange(CrewPhrases(places, true));
             string[] units = { "one", "two", "three", "four", "five", "six", "seven", "eight", "nine" };
             var amounts = new List<string> { "a hundred", "a thousand", "two thousand five hundred" };
             foreach (var u in units) amounts.Add(u + " hundred");

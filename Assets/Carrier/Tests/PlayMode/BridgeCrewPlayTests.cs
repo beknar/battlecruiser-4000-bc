@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using CarrierGame.Demo;
+using CarrierGame.Voice;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -234,6 +235,80 @@ namespace CarrierGame.Tests
             Assert.That(crew.Pilot.enabled, Is.False);
             Assert.That(crew.HasControls, Is.False);
             Assert.That(demo.autoRudder.HasValue, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator AReplyIsOnHerCardOrAsTextNeverBoth()
+        {
+            BridgeSpeech.Hook();
+            var card = Make("Officer card").AddComponent<OfficerCard>();
+            bool voice = BridgeVoice.Enabled, shown = HudSettings.ShowOfficers;
+            try
+            {
+                BridgeVoice.Enabled = false;      // (her card at once, typed at its own pace)
+                HudSettings.ShowOfficers = true;
+                yield return null;
+                Assert.That(BridgeSpeech.OnCard, Is.True, "the officers' cards are shown");
+                int notices = Notices.Count, lines = CoopChat.Lines.Count;
+                Assert.That(crew.Take("Helm, full stop"), Is.True);
+                Assert.That(Said(Station.Helm, "done_stop"), Is.True, crew.LastLine);
+                Assert.That(card.Showing, Is.SameAs(Officer.For(Station.Helm)), "on her card");
+                Assert.That(card.Text, Is.EqualTo(replies.Last().text));
+                Assert.That(Notices.Count, Is.EqualTo(notices), "not on the notices as well");
+                Assert.That(CoopChat.Lines.Count, Is.EqualTo(lines), "nor on the comms line");
+                Assert.That(crew.LastLine, Does.StartWith("HELM (Reyes): "), "kept, for the tests");
+                // with the officers as text only: as text, and no card
+                HudSettings.ShowOfficers = false;
+                int cards = card.Shown.Count;
+                crew.Take("Helm, where are we?");
+                Assert.That(Said(Station.Helm, "done_where"), Is.True, crew.LastLine);
+                Assert.That(Notices.Count, Is.EqualTo(notices + 1));
+                Assert.That(Notices.Last, Does.StartWith("HELM (Reyes): "));
+                Assert.That(CoopChat.Lines.Count, Is.EqualTo(lines + 1));
+                Assert.That(card.Shown.Count, Is.EqualTo(cards), "no card");
+            }
+            finally
+            {
+                BridgeVoice.Enabled = voice;
+                HudSettings.ShowOfficers = shown;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator HerCardGoesUpAsSheStartsToSayIt()
+        {
+            BridgeSpeech.Hook();
+            var card = Make("Officer card").AddComponent<OfficerCard>();
+            var queue = SpeechQueue.Instance != null ? SpeechQueue.Instance : Make("Speech queue").AddComponent<SpeechQueue>();
+            bool voice = BridgeVoice.Enabled, shown = HudSettings.ShowOfficers;
+            try
+            {
+                BridgeVoice.Enabled = true;
+                HudSettings.ShowOfficers = true;
+                queue.Hush();
+                yield return null;
+                int spoken = queue.StockSpoken + queue.LiveSpoken;
+                int notices = Notices.Count, waiting = BridgeSpeech.Waiting;
+                Assert.That(crew.Take("Helm, full stop"), Is.True);
+                string said = replies.Last().text;
+                Assert.That(BridgeSpeech.Waiting, Is.EqualTo(waiting + 1), "waiting for her voice");
+                Assert.That(card.Showing, Is.Null, "her card not up till she starts");
+                float until = Time.realtimeSinceStartup + 5f;
+                while (card.Showing == null && Time.realtimeSinceStartup < until) yield return null;
+                Assert.That(card.Showing, Is.SameAs(Officer.For(Station.Helm)), "her card, as she starts");
+                Assert.That(card.Text, Is.EqualTo(said));
+                Assert.That(BridgeSpeech.Waiting, Is.EqualTo(waiting));
+                Assert.That(Notices.Count, Is.EqualTo(notices), "not as text as well");
+                // (her stock clip: "full stop" has no blanks; or the live voice, or neither on a
+                // machine without one, when the card goes up at its own pace)
+                if (queue.StockSpoken + queue.LiveSpoken > spoken) Assert.That(queue.NowSpeaker, Is.EqualTo("reyes").Or.Null);
+            }
+            finally
+            {
+                queue.Hush();
+                BridgeVoice.Enabled = voice;
+                HudSettings.ShowOfficers = shown;
+            }
         }
     }
 }

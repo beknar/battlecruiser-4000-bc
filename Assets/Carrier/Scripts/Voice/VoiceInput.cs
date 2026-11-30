@@ -14,9 +14,12 @@ using UnityEngine.Windows.Speech;
 namespace CarrierGame.Demo
 {
     /// <summary>
-    /// Voice commands for the AI wingman: while push-to-talk is held (the ` key, or the mouse's
-    /// back button), what the player says is recognised on their own machine and sent on the comms
-    /// channel as an order (VoiceCommand.ToChat, CoopChat.Say), as if it had been typed.
+    /// Voice commands for the bridge crew and the AI wingman: while push-to-talk is held (the `
+    /// key, or the mouse's back button), what the player says is recognised on their own machine
+    /// and given to the bridge crew first (BridgeCrew.Take, in this game: "Helm, warp to
+    /// Gilgal"; in single player as in co-op), or else sent on the comms channel as an order to a
+    /// wingman (VoiceCommand.ToChat, CoopChat.Say), as if it had been typed (VoiceCommand.Route).
+    /// "No AI wingman in the game" is said only of words that were for neither.
     ///   - Windows, "Windows default" in the pause menu's Microphone: the speech recognition built
     ///     into Windows (UnityEngine.Windows.Speech), which always listens on the default recording
     ///     device. Dictation, for anything said (it sends the audio to Microsoft to recognise, and
@@ -26,7 +29,8 @@ namespace CarrierGame.Demo
     ///     recorded with Unity's Microphone while voice commands are on, push-to-talk takes what
     ///     was said from its ring (from just before the key went down, so the first word isn't
     ///     clipped), and Vosk recognises it offline on a worker thread (VoskRecognizer), listening
-    ///     for the orders, the wingmen's names and the places it knows. A place it doesn't know
+    ///     for the orders, the wingmen's names, the bridge crew's stations, names and orders, and
+    ///     the places it knows. A place it doesn't know
     ///     comes out as "[unk]", and the order isn't sent: a notice says it may need typing.
     ///   - The web: the browser's SpeechRecognition (Chrome and Edge; it sends the audio to the
     ///     browser maker's servers), on a secure (https) page only. Its best few guesses come in,
@@ -46,7 +50,7 @@ namespace CarrierGame.Demo
         public static string LastSent { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Instance = null; Now = State.Idle; LastSent = null; LastCorrected = null; }
+        static void ResetStatics() { Instance = null; Now = State.Idle; LastSent = null; LastCorrected = null; LastToCrew = null; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -108,7 +112,7 @@ namespace CarrierGame.Demo
                 Notices.Post("Voice commands on: hold ` and speak. The browser sends what you say to its maker to recognise it, and asks for the microphone the first time.");
 #else
                 Notices.Post(UsesOffline
-                    ? $"Voice commands on: hold ` (or the mouse's back button) and speak. {ChosenDevice()} is heard on this machine, for the orders, the wingmen's names and the places it knows."
+                    ? $"Voice commands on: hold ` (or the mouse's back button) and speak. {ChosenDevice()} is heard on this machine, for the bridge crew's and the wingmen's orders and the places it knows."
                     : "Voice commands on: hold ` (or the mouse's back button) and speak. Windows dictation sends what you say to Microsoft to recognise it; without it, a short list of orders is heard offline.");
 #endif
         }
@@ -183,31 +187,58 @@ namespace CarrierGame.Demo
             FinishListening();
         }
 
-        /// <summary>What was heard: sent as an order to a wingman (or, not sure of it, not).</summary>
-        public void Heard(string text, bool sure, IList<string> botsForTest = null) => Heard(new[] { text }, sure, botsForTest);
+        /// <summary>What was heard: given to the bridge crew or sent as an order to a wingman (or,
+        /// not sure of it, neither).</summary>
+        public void Heard(string text, bool sure, IList<string> botsForTest = null, bool? crewForTest = null, bool coopForTest = false) =>
+            Heard(new[] { text }, sure, botsForTest, crewForTest, coopForTest);
 
-        /// <summary>What was heard, as the recogniser's best guesses (best first): the first that
-        /// reads as an order is sent (or, not sure of them, none). What was put right on the way
-        /// (a misheard name or order) is said in the notices.</summary>
-        public void Heard(IList<string> guesses, bool sure, IList<string> botsForTest = null)
+        /// <summary>What was heard, as the recogniser's best guesses (best first) (or, not sure of
+        /// them, none of it): the first that reads as an order is the bridge crew's, in this
+        /// game (BridgeCrew.Take: nothing is sent), or else is sent to a wingman on comms
+        /// (VoiceCommand.Route). A line calling a station or an officer is the crew's whatever it
+        /// says, and in single player every line is. What was put right on the way (a misheard
+        /// station, name or order) is said in the notices. For the tests: `botsForTest`, the
+        /// wingmen (nothing is sent); `crewForTest`, a crew aboard or not (nothing is given to
+        /// it), in co-op (`coopForTest`) or not. With wingmen given and no crew, there's no crew.</summary>
+        public void Heard(IList<string> guesses, bool sure, IList<string> botsForTest = null, bool? crewForTest = null, bool coopForTest = false)
         {
             var heard = (guesses ?? new string[0]).Where(g => !string.IsNullOrWhiteSpace(g)).ToList();
             if (heard.Count == 0) return;
             string text = heard[0].Trim();
             if (!sure) { Notices.Post($"Didn't catch that (heard \"{text}\")"); return; }
-            var bots = botsForTest ?? Bots();
-            if (bots.Count == 0) { Notices.Post($"Heard \"{text}\": no AI wingman in the game to give it to"); return; }
-            string msg = VoiceCommand.Choose(heard, bots, lastBot, out string to, out string corrected, botsForTest == null ? People() : null);
-            if (msg == null) return;
+            bool test = botsForTest != null || crewForTest.HasValue;
+            var bots = botsForTest ?? (test ? new List<string>() : Bots());
+            bool crew = crewForTest ?? (!test && BridgeCrew.Aboard);
+            bool alone = test ? !coopForTest : !CoopClient.Active;
+            var who = VoiceCommand.Route(heard, crew, alone, bots, lastBot, out string msg, out string to, out string corrected, test ? null : People());
+            LastCorrected = corrected;
+            if (who == VoiceCommand.Hearer.Nobody)
+            {
+                LastToCrew = null;
+                Notices.Post($"Heard \"{text}\": no AI wingman in the game to give it to");
+                return;
+            }
+            if (who == VoiceCommand.Hearer.Crew)
+            {
+                LastToCrew = msg;
+                if (corrected != null) Notices.Post($"Heard {corrected}: to the bridge, \"{msg}\"");
+                // (shown on the comms line as a typed order is, so what was heard can be seen)
+                if (!test && BridgeCrew.Instance != null) BridgeCrew.Instance.Take(msg, typed: true);
+                return;
+            }
+            LastToCrew = null;
             if (to != null) lastBot = to;
             LastSent = msg;
-            LastCorrected = corrected;
             if (corrected != null) Notices.Post($"Heard {corrected}: sent \"{msg}\"");
-            if (botsForTest == null) CoopChat.Say(msg, Via.Voice);
+            if (!test) CoopChat.Say(msg, Via.Voice);
         }
 
         /// <summary>What the last message had put right (for the tests; null: nothing).</summary>
         public static string LastCorrected { get; private set; }
+
+        /// <summary>What the last thing heard gave the bridge crew (for the tests; null: it
+        /// wasn't the crew's).</summary>
+        public static string LastToCrew { get; private set; }
 
         /// <summary>The other players (not AI wingmen) in the game, by name.</summary>
         static List<string> People()
@@ -242,6 +273,16 @@ namespace CarrierGame.Demo
                 bool ok = LastSent == want;
                 if (!ok) bad++;
                 Debug.Log($"[VoiceTest] {(ok ? "ok" : "FAIL")}: heard \"{said}\": sent \"{LastSent}\"");
+            }
+            // (the bridge crew's, in co-op: never sent)
+            foreach (var (said, want) in new[] { ("helm warp to Heaven", "helm warp to Heaven"),
+                                                 ("health dock", "Helm dock"),
+                                                 ("lieutenant reyes full stop", "lieutenant reyes full stop") })
+            {
+                Heard(new[] { said }, true, bots, crewForTest: true, coopForTest: true);
+                bool ok = LastToCrew == want;
+                if (!ok) bad++;
+                Debug.Log($"[VoiceTest] {(ok ? "ok" : "FAIL")}: heard \"{said}\": to the bridge \"{LastToCrew}\"");
             }
             Debug.Log(bad == 0 ? "[VoiceTest] done: all sent as they should be" : $"[VoiceTest] done: {bad} FAILED");
             if (LaunchArgs.Has("-voicetest") && Application.isBatchMode) Application.Quit();
@@ -579,6 +620,9 @@ namespace CarrierGame.Demo
         string micDevice;
         int micRate, micStart;
         float micSince, micRetryAt;
+        // (Vosk's phrases, and the wingmen and places they were made for)
+        string[] grammar;
+        string grammarFor;
 #endif
         bool offlineTalk;
         float takeAt = -1f;
@@ -660,7 +704,11 @@ namespace CarrierGame.Demo
             for (int i = 0; i < len; i++)
                 pcm[i] = (short)Mathf.Clamp(Mathf.RoundToInt(ring[((start + i) % n) * ch] * 32767f), -32768, 32767);
             var bots = Bots().DefaultIfEmpty("Wingman").ToList();
-            if (VoskRecognizer.Submit(pcm, len, micRate, VoiceCommand.GrammarPhrases(bots, Places().ToList())) >= 0) offlinePending++;
+            var places = Places().ToList();
+            // (made again only when the wingmen or the places change: the crew's make it a few thousand phrases)
+            string sig = string.Join("|", bots) + "#" + string.Join("|", places);
+            if (grammar == null || grammarFor != sig) { grammar = VoiceCommand.GrammarPhrases(bots, places); grammarFor = sig; }
+            if (VoskRecognizer.Submit(pcm, len, micRate, grammar) >= 0) offlinePending++;
             else if (Now == State.Working && offlinePending == 0) Now = State.Idle;
 #else
             if (Now == State.Working) Now = State.Idle;

@@ -8,9 +8,11 @@ namespace CarrierGame.Demo
     /// <summary>
     /// The bridge crew of the player's own ship: five officers at their stations (Officer), who
     /// take orders (BridgeOrders: typed on the comms line, in single player as in co-op; never
-    /// sent over comms) and carry them out, saying so (bridge_replies.json, shown as text on the
-    /// notices and the comms line, "HELM (Reyes): Aye. Laying in a course for Gilgal.", and raised
-    /// as Replied for a voice and a card).
+    /// sent over comms; spoken ones come from VoiceInput) and carry them out, saying so
+    /// (bridge_replies.json, raised as Replied: BridgeSpeech says each reply in her voice and puts
+    /// up her card, OfficerCard; with the pause menu's "Bridge officers: text only" it is shown as
+    /// text on the notices and the comms line instead, "HELM (Reyes): Aye. Laying in a course for
+    /// Gilgal.").
     ///
     /// How each station does it:
     ///   - the flying and the fighting (warp to a place, attack, follow or defend a ship, mine,
@@ -34,14 +36,19 @@ namespace CarrierGame.Demo
         public static BridgeCrew Instance { get; private set; }
 
         /// <summary>An officer has answered: her station, what she said (without her name), and
-        /// whether it is urgent (to go before other lines). The crew shows it as text itself.</summary>
+        /// whether it is urgent (to go before other lines). BridgeSpeech says it in her voice and
+        /// puts up her card; the crew shows it as text itself when the officers' cards are off.</summary>
         public static event Action<Station, string, bool> Replied;
+
+        /// <summary>Which of her lines the reply being raised now (Replied) is ("ack_goto",
+        /// "cant": bridge_replies.json's key), for the face on her card.</summary>
+        public static string ReplyKey { get; private set; } = "";
 
         /// <summary>There's a crew to give orders to (the comms line opens for it without co-op).</summary>
         public static bool Aboard => Instance != null && Instance.isActiveAndEnabled && Instance.demo != null;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Instance = null; Replied = null; }
+        static void ResetStatics() { Instance = null; Replied = null; ReplyKey = ""; }
 
         void OnEnable() => Instance = this;
         void OnDisable() { if (Instance == this) Instance = null; }
@@ -307,9 +314,13 @@ namespace CarrierGame.Demo
         {
             Said.Add((s, key));
             if (Said.Count > 100) Said.RemoveAt(0);
+            ReplyKey = key ?? "";
             Replied?.Invoke(s, text, urgent);
             string line = $"{BridgeOrders.Label(s)} ({BridgeOrders.Surname(Officer.For(s))}): {text}";
             LastLine = line;
+            // (on her card when the officers are shown, BridgeSpeech: there and only there; as
+            // text on the notices and the comms line when they aren't)
+            if (CarrierGame.Voice.BridgeSpeech.OnCard) return;
             Notices.Post(line);
             CoopChat.ShowLocal(line);
         }

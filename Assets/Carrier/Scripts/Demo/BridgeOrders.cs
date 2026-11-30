@@ -144,6 +144,10 @@ namespace CarrierGame.Demo
             }
         }
 
+        /// <summary>Every way to call the crew, in lower case: the stations' words, the officers'
+        /// names, ranks and names, and "bridge" (the voice commands listen for them).</summary>
+        public static IEnumerable<string> CallWords => Calls.Select(c => c.call);
+
         /// <summary>What follows the call to the crew at the start of a line ("Helm, warp to
         /// Gilgal": "warp to Gilgal"), and who was called (`to`; null for "Bridge"); null when
         /// the line isn't to the crew.</summary>

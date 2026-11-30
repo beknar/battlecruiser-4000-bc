@@ -592,21 +592,13 @@ Enemy guns lead their target and have some spread. The enemies fly orbits around
 
   Each captain has 26 pictures: calm, three steps each of smiling, determined, alarmed, wincing,
   intent, awed and sorrowful, and two steps each of blinking and talking.
-- **The bridge officers.** Each of the ship's five stations has an officer of her own, with her
-  portrait. She wears the captains' uniform with her station's colour of piping instead of their
-  orange:
-
-  | Station | Officer | Piping |
-  |---|---|---|
-  | Helm | Lieutenant Sofia Reyes | emerald green |
-  | Tactical | Lieutenant Commander Zara Haddad | crimson |
-  | Flight | Lieutenant Mei Zhao | yellow |
-  | Ops | Lieutenant Nadia Volkova | violet |
-  | Comms | Ensign Leilani Kahale | white |
-
+- **The bridge officers.** Each of the ship's five stations has an officer of her own (who she
+  is, and what she does, is under [the bridge crew](#the-bridge-crew)), with her portrait. She
+  wears the captains' uniform with her station's colour of piping instead of their orange.
   - **Her card.** When an officer speaks, her card shows above the ship's console: her portrait,
     her name, rank and station, and her line typed out (in step with her voice, when its length
-    is known). The card fades a few seconds after she finishes.
+    is known). The card fades a few seconds after she finishes. Her answer is then on her card
+    only, not a notice as well.
   - **The animation** is the captain's (`PortraitAnimator`, which both use): she mouths the line
     and blinks, and smiles, is determined or is alarmed with the news. A mood she has no
     pictures for is shown as the nearest she has (a wince as alarm, intent as determination).
@@ -651,7 +643,7 @@ Enemy guns lead their target and have some spread. The enemies fly orbits around
     from 55% to 295% (100% always one of them). Enter on the row goes a size up, round to the
     smallest after the biggest. The pause menu itself never grows past the screen's height.
   - **The bridge officers** shown, or text only: without their cards, what the officers say is
-    still shown as text.
+    shown as text (a notice, and a line on the comms line) instead.
   - **The fleet's panels** shown or hidden: down the right side, below the target's, a small
     panel for each ship of the fleet with her name, her state (under fire, engaged, under tow
     or all clear, the panel's edge coloured to match), her hull and shield, her guns (how many,
@@ -1884,30 +1876,61 @@ Tests: `-sensortest` (the `sensors` stage), and `SensorsTests`, `StealthTests`, 
 ### The bridge crew
 
 Your ship has a bridge crew: five stations, each with its own officer, who take your orders,
-answer, and carry them out. Press **Enter** to open the comms line (in single player too) and
-type an order to a station: `Helm, warp to Gilgal`. An order to the crew is handled in your own
-game and never sent over co-op; the line shows it, marked as to the bridge, with the answer. In
-single player every line goes to the crew; in co-op only one that starts with a station or an
-officer does, and the rest go on the channel as before.
+answer in her own voice with her card on the HUD, and carry them out. Give an order by typing it
+on the comms line (**Enter**, in single player too) or by saying it (hold **`**, with Voice
+commands on): `Helm, warp to Gilgal`. An order to the crew is handled in your own game and never
+sent over co-op. In single player every line goes to the crew; in co-op only one that starts with
+a station or an officer does, and the rest go to the wingman and the channel as before.
 
-| Station | Called by | Officer | Orders |
+| Station | Called by | Officer (her piping) | Orders |
 | --- | --- | --- | --- |
-| Helm | `Helm`, `Navigation`, `Nav` | Lieutenant Sofia Reyes | `warp to <place>` (or `fly to`, `set a course for`; a point of interest where you are is flown to, as the map's FLY TO does), `dock` (the station in range, or the nearest here, flown in to), `undock`, `land`, `take off`, `full stop`, `come about` (line up on the target), `fly to the target`, `follow <ship>` (the wingman, a player, a ship of the fleet), `where are we` |
-| Tactical | `Tactical`, `Weapons`, `Guns` | Lieutenant Commander Zara Haddad | `target the nearest`, `next target`, `target <name>`, `target the wingman's`, `clear the target`, `attack [<name>]`, `defend <ship>`, `fire missiles`, `charge the main gun`, `guns free`, `hold fire` |
-| Flight | `Flight`, `Hangar`, `CAG` | Lieutenant Mei Zhao | `launch fighters`, `launch drones`, `launch dropships`, `wing attack`, `wing escort`, `recall the wing` |
-| Ops | `Ops`, `Operations`, `Science` | Lieutenant Nadia Volkova | `mineral scan`, `mine [<ore>] [at <field>]`, `mining laser on` / `off`, `salvage`, `sell the ore`, `cargo report`, `jettison <ore>` |
-| Comms | `Comms`, `Communications` | Ensign Leilani Kahale | `tell the wingman <message>`, `tell everyone <message>` (co-op only; without it, there's no one to pass it to), `last message`, `status report` |
+| Helm | `Helm`, `Navigation`, `Nav` | Lieutenant Sofia Reyes (emerald green) | `warp to <place>` (or `fly to`, `set a course for`; a point of interest where you are is flown to, as the map's FLY TO does), `dock` (the station in range, or the nearest here, flown in to), `undock`, `land`, `take off`, `full stop`, `come about` (line up on the target), `fly to the target`, `follow <ship>` (the wingman, a player, a ship of the fleet), `where are we` |
+| Tactical | `Tactical`, `Weapons`, `Guns` | Lieutenant Commander Zara Haddad (crimson) | `target the nearest`, `next target`, `target <name>`, `target the wingman's`, `clear the target`, `attack [<name>]`, `defend <ship>`, `fire missiles`, `charge the main gun`, `guns free`, `hold fire` |
+| Flight | `Flight`, `Hangar`, `CAG` | Lieutenant Mei Zhao (yellow) | `launch fighters`, `launch drones`, `launch dropships`, `wing attack`, `wing escort`, `recall the wing` |
+| Ops | `Ops`, `Operations`, `Science` | Lieutenant Nadia Volkova (violet) | `mineral scan`, `mine [<ore>] [at <field>]`, `mining laser on` / `off`, `salvage`, `sell the ore`, `cargo report`, `jettison <ore>` |
+| Comms | `Comms`, `Communications` | Ensign Leilani Kahale (white) | `tell the wingman <message>`, `tell everyone <message>` (co-op only; without it, there's no one to pass it to), `last message`, `status report` |
 
 - **Calling them.** A station, an officer's name (`Reyes, dock`), her rank and name (`Lieutenant
   Reyes`, `Commander Haddad`), or `Bridge` for whichever station does that kind of order. An
   order for another station goes to it, and its officer answers: `Helm, fire missiles` is
   Haddad's ("Tactical has it. Missiles away."). Politeness is left off, as the wingman's is.
+- **Typed:** the comms line shows the order, marked as to the bridge (`To the bridge: Helm,
+  dock`).
+- **Spoken:** what [Voice commands](#co-op-comms-and-ai-wingman) hear goes to the crew first, on
+  every recogniser (Windows, the browser, Vosk), in single player as in co-op. Only words that
+  aren't the crew's go to a wingman, and "no AI wingman in the game" is said only of words that
+  were for neither. The comms line shows what was heard, as a typed order is.
+  - **Of the recogniser's guesses** (the browser's best five) the first that is an order for the
+    crew or a wingman is taken, the crew's before the wingman's.
+  - **Misheard station names are put right** (Windows' dictation and the browser), at the start
+    of a line with an order after it, and never in a line that is an order already: "health",
+    "elm" or "film" is Helm, "tactful" or "practical" Tactical, "fight" or "fright" Flight,
+    "hops" or "opps" Ops, "calms" or "comes" Comms ("health, dock" is `Helm, dock`; "comes
+    about" stays as it was). A notice says what was changed.
+  - **Vosk** (a microphone of one's own) listens for the stations' words, the officers' names,
+    ranks and names, `Bridge`, and every order in the table (each place, ore and message filled
+    in), after each way of calling the crew: a few thousand phrases with the wingman's. Its small
+    model hasn't got "Volkova" or "Kahale", so it listens for them as it heard Piper's voices say
+    them ("volkov" or "folk over", "kahala" or "cahill") and puts them back; "dropships" is
+    "drop ships". A place it doesn't know ("Helm, warp to [unk]") isn't given to the helm: a
+    notice says place names may need typing.
 - **Their answers** come from `Resources/Data/bridge_replies.json`, each line said three ways or
   more: an acknowledgement before acting, the outcome after ("We've arrived at Gilgal."), and why
-  when she can't ("Can't warp yet: under fire."). Each answer is a notice and a line on the comms
-  line, as `HELM (Reyes): Aye. Laying in a course for Gilgal.` Reyes is calm, Haddad clipped, Zhao
-  brisk, Volkova precise and Kahale warm, and none of them gives you a title: the captain is in
-  command.
+  when she can't ("Can't warp yet: under fire."). Reyes is calm, Haddad clipped, Zhao brisk,
+  Volkova precise and Kahale warm, and none of them gives you a title: the captain is in command.
+  - **Said in her voice** (`BridgeSpeech`): each answer goes to the speech queue in her own voice
+    over the intercom, its stock clip if it has one, else the live voice (see [the officers'
+    voices](#co-op-comms-and-ai-wingman)), after any line already being said.
+  - **On her card:** as she starts to say it, her card goes up above the ship's console, her line
+    typed out in step with her voice (the clip's length, or the live voice's). Her face suits the
+    news: alarmed for an urgent report or a "can't" for danger (under fire, hostiles near, the
+    ship hit), determined for an attack, a target or a salvo, smiling at an arrival or a job
+    done ("Target destroyed.", "Docked at ..."), calm for the rest. Her card, its animation and
+    how cards take turns are described under [the bridge officers](#interface-and-presentation).
+  - **Shown once:** with the officers' cards shown, an answer is on her card and only there; with
+    them as text only, it's a notice and a line on the comms line (`HELM (Reyes): Aye. Laying in
+    a course for Gilgal.`), and still spoken. With Bridge crew voice off her card goes up at once,
+    typed at its own pace.
 - **How they do it.** The flying and the fighting (warping, attacking, following, defending,
   mining, salvaging, selling) are an AI wingman's pilot on your own ship, without a co-op leader;
   it is on only while it has an order of the crew's, so it never fights you for the controls.
@@ -1919,9 +1942,27 @@ officer does, and the rest go on the channel as before.
 - **Taking the controls back.** `Belay that`, `cancel`, `as you were` or `I have the helm` stops
   what the crew is doing, and so does steering or moving the throttle: the helm says "You have
   the helm."
-- **Anything else** gets "say again". `Bridge, help` lists the orders on the comms line.
+- **Anything else** gets "say again", and a station called with nothing more answers ("Helm
+  here."). `Bridge, help` lists the orders on the comms line.
+- **The pause menu** (each kept for next time):
+  - **Bridge crew voice** on or off (on by default): off, the answers aren't spoken.
+  - **Bridge officers** shown or text only: the officers' cards, or their answers as text.
+  - **Voice commands** and **Microphone**, for speaking to them (and the wingman).
+- **Their stock clips:** every answer that is always said the same way was recorded ahead of
+  time by `Tools/Voice/render_stock.py`, each in her own Piper voice with the intercom's sound:
+  592 small Ogg clips (6.9 MB) in `Resources/BridgeVoice/<officer>` (Reyes 471, Volkova 54, Zhao
+  27, Haddad 25, Kahale 15). An answer's `{place}` is recorded only with the names it can take:
+  a warp's with each planet, moon and asteroid field, a landing's with the planets and moons a
+  ship can land on, a mining run's with the fields. The rest (a station docked at, a reason, a
+  target, "we're already at ...") are the live voice's. Run the tool again after changing
+  `bridge_replies.json`, and `--check` after.
 
-Tests: `BridgeOrdersTests` (EditMode) and `BridgeCrewPlayTests` (PlayMode).
+Tests: `BridgeOrdersTests` and `CrewVoiceTests` (EditMode: who an order is for, spoken words to
+the right station with their mishearings put right, the crew first and then the wingman, the
+grammar, her face for each answer, and an answer on her card or as text, never both);
+`VoskTests` (the crew's recorded orders, in a man's and a woman's voice, heard as those orders);
+`BridgeCrewPlayTests` (PlayMode: the orders carried out, and an answer on her card as she starts
+to say it, or as text).
 
 ## Controls
 
@@ -1955,7 +1996,7 @@ menu (only the pause menu stops it).
 | System map (opens in navigation mode) | M | R3 |
 | Land / take off, dock / undock | K | Back + B |
 | Orbit camera / zoom (with a station's screen up, or the pointer over a mode's menu, the wheel chooses in its list instead) | Right-drag / mouse wheel | Right stick / Back + D-pad ← → |
-| Orders to the [bridge crew](#the-bridge-crew), on the comms line (`Helm, dock`) | Enter | |
+| Orders to the [bridge crew](#the-bridge-crew), on the comms line (`Helm, dock`), or spoken (with Voice commands on) | Enter, or hold ` (or the mouse's back button) | |
 | Help / text size | H / + − | Back / Back + D-pad ↑↓ |
 | Sound on/off | N | (pause menu) |
 | Next song (the music on or off, and the song before: the pause menu) | Shift+N | (pause menu) |
@@ -2491,9 +2532,10 @@ line of its own that doesn't fade ("Wingman: mining in Outer Drift: 34 t of ore 
 order isn't lost when its reply has faded.
 
 **Voice commands.** Orders can be spoken instead of typed: turn on Voice commands in the pause
-menu, then hold the ` key (or the mouse's back button) and speak, "mine at the Outer Drift" or
-"Wingman, warp to Heaven then dock". What was heard goes out on the comms channel as if it had
-been typed, with filler words left out, spoken numbers as figures ("give me two thousand
+menu, then hold the ` key (or the mouse's back button) and speak, "Helm, dock", "mine at the
+Outer Drift" or "Wingman, warp to Heaven then dock". Words for the [bridge crew](#the-bridge-crew)
+go to it first, in single player as in co-op, and are never sent. Anything else goes out on the
+comms channel to a wingman as if it had been typed, with filler words left out, spoken numbers as figures ("give me two thousand
 credits" is `give me 2000 credits`) and the wingman's name put first if it wasn't said. With
 several wingmen it goes to the one last spoken to. A mark shows on the HUD while it listens.
 - **Windows:** the speech recognition built into Windows. Dictation hears anything said, but it
@@ -2513,7 +2555,8 @@ several wingmen it goes to the one last spoken to. A mark shows on the HUD while
     the key went down to 0.3 s after it was let go, so the first word isn't clipped, and Vosk
     works on it on a worker thread (about 50 ms for an order).
   - **What it listens for:** the phrases of the offline keywords above, "give me ... credits"
-    with the usual amounts, and "then" before each order. It learns from them which words follow
+    with the usual amounts, "then" before each order, and the bridge crew's stations, names and
+    orders (see [the bridge crew](#the-bridge-crew)). It learns from them which words follow
     which, so "warp to Heaven then dock" is heard too. The words go through the same
     corrections as the other recognisers' (below).
   - **The limits:** the small model knows only its own words. About half the places' names
@@ -2540,13 +2583,15 @@ several wingmen it goes to the one last spoken to. A mark shows on the HUD while
   the audio to the browser's maker, and the browser asks for the microphone the first time.
   Firefox has none.
   - **The best guesses:** the browser's best five guesses come in, and the first that reads as an
-    order is sent.
+    order (the crew's, or a wingman's) is taken.
   - **The microphone:** on Chrome and Edge 135 and later, the pause menu's Microphone line picks
     which one to listen with (left and right, or click either side). It shows their names once the
     browser has been allowed the microphone. Other browsers use their default one, and the line
     says so.
 - **Mishearings put right.** What a recogniser hears wrong is put right before it's sent, and a
-  notice says what was changed ("Heard "women" as Wingman: sent "Wingman, mine"").
+  notice says what was changed ("Heard "women" as Wingman: sent "Wingman, mine""). The bridge
+  crew's stations' names are put right too ("health, dock" is `Helm, dock`: see [the bridge
+  crew](#the-bridge-crew)).
   - **A misheard name:** a wingman's name heard as something that sounds like it ("women", "amen",
     "only man", "wing man", or "hey man") is put back. It goes by sound, so other names work too.
     An order's own word ("mine") is never taken for a name.
@@ -2559,7 +2604,7 @@ several wingmen it goes to the one last spoken to. A mark shows on the HUD while
     - Talk is never changed.
 - **Off by default.** The pad has no free button for push-to-talk, so it's the keyboard or the
   mouse. `-voicetest` (`?voicetest`) feeds it phrases instead of a microphone and logs what it
-  would send.
+  would send (and give the crew).
 
 **The wingman's voice.** What an AI wingman says on the comms channel is also spoken over the
 radio in your game, one line after another (a line waiting more than 12 s is dropped). Turn it
@@ -2571,7 +2616,7 @@ off with Wingman voice in the pause menu. The clean text is spoken, not the jamm
 - **The bridge officers' voices:** each officer has a woman's voice of her own, and her own
   pitch and pace, over a light intercom sound (a soft chime, a wider band than the radio's)
   rather than the radio, since she's on the bridge. Turn them off with Bridge crew voice in
-  the pause menu (kept, like Wingman voice); their replies still show as text.
+  the pause menu (kept, like Wingman voice); their replies still show, on their cards or as text.
 
   | Officer | Live voice (Flite) | Pitch, pace | Stock voice (Piper) |
   |---|---|---|---|
@@ -2591,8 +2636,8 @@ off with Wingman voice in the pause menu. The clean text is spoken, not the jamm
   `--check` tells you whether every line has its clip.
   - **The officers' stock lines** are their fixed replies (`Resources/Data/bridge_replies.json`,
     under each station's name), recorded the same way, each in her own Piper voice, into
-    `Resources/BridgeVoice/<officer>` with the intercom's sound. Until that file exists they
-    have none, and everything they say is the live voice's.
+    `Resources/BridgeVoice/<officer>` with the intercom's sound (which lines, and how many: under
+    [the bridge crew](#the-bridge-crew)).
   - **Only Piper voices free to ship are used:** public domain, or CC BY with the credit in
     `Tools/Voice/THIRD_PARTY_PIPER.txt` (which goes beside the players). Each one's model card
     is kept in `Tools/Voice`. Voices that aren't free to ship (such as `en_US-lessac`, whose
@@ -2841,7 +2886,8 @@ The games run one at a time, in a 1280x720 window.
     wingman's chat mode and built-in personality (topics, branches, the timeout, facts in its
     lines, no line twice running, and its dialogue file), and the voice commands (what's heard
     as the order sent; Vosk's grammar, and the recorded orders in `Tools/Voice/testdata` heard
-    as those orders, skipped without the model or the library).
+    as those orders, the wingman's and the bridge crew's, skipped without the model or the
+    library).
   - The server (`Server/CoopServer.Tests`): the allow-list, and reading and reloading the
     settings.
   - The run's own regression checker (`Tools/Tests/test_regression.py`).

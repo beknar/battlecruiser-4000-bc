@@ -12,7 +12,9 @@ namespace CarrierGame.Tests
     /// <summary>The offline voice commands on Windows and Linux (Vosk): the grammar it listens for
     /// (the model's words only, "[unk]" for the rest), what it gives back, the microphones stepped through
     /// in the pause menu, and recorded orders (in Piper's en_US-norman-medium, the stock lines'
-    /// voice: Tools/Voice/testdata) heard as those orders.</summary>
+    /// voice: Tools/Voice/testdata) heard as those orders; and the bridge crew's (in that voice
+    /// and the female en_US-kristin-medium: Tools/Voice/render_test_orders.py), each heard as
+    /// the order of the station it's for.</summary>
     public class VoskTests
     {
         static readonly List<string> One = new List<string> { "Wingman" };
@@ -35,7 +37,8 @@ namespace CarrierGame.Tests
         public void TheGrammarHasTheOrdersAmountsAndThen()
         {
             var phrases = VoiceCommand.GrammarPhrases(One, Places);
-            foreach (var p in VoiceCommand.Phrases(One, Places)) Assert.That(phrases, Does.Contain(p));
+            // (each as Vosk's model has its words: "Volkova" as "volkov")
+            foreach (var p in VoiceCommand.Phrases(One, Places)) Assert.That(phrases, Does.Contain(VoiceCommand.ForVosk(p)[0]));
             Assert.That(phrases, Does.Contain("give me two thousand credits"));
             Assert.That(phrases, Does.Contain("give me a hundred credits"));
             Assert.That(phrases, Does.Contain("then dock"));
@@ -152,6 +155,76 @@ namespace CarrierGame.Tests
             VoskRecognizer.WithoutUnknowns(g, out bool unk, out bool nameMissing);
             Assert.That(nameMissing, Is.True, $"\"warp to Gilgal\" heard as \"{g}\"");
             Assert.That(unk, Is.True);
+        }
+
+        // (each of the crew's recordings, in a male voice and a female one: the station that
+        // should do it, the order, what it's to; `alone`: said with no station called, in
+        // single player; `weak`: heard wrong in some of Piper's recordings of it, so only
+        // reported if it's misheard: in four more recordings of each, "Helm, dock" was heard as
+        // "the helm off" and "helm fly to ships", "Navigation, undock" as "navigation [unk]",
+        // "I have the helm" as "I have the help", "Thalassa, then dock" as "the laser then dock",
+        // all in the male voice, and "Lieutenant Zhao" as "that ten zhao" in the female one)
+        static readonly (string wav, Station station, string kind, string arg, bool alone, bool weak)[] CrewOrders =
+        {
+            ("helm_warp_thalassa", Station.Helm, "goto", "thalassa", false, false),
+            ("helm_dock", Station.Helm, "dock", "", false, true),
+            ("reyes_full_stop", Station.Helm, "stop", "", false, false),
+            ("navigation_undock", Station.Helm, "undock", "", false, true),
+            ("helm_chain", Station.Helm, "goto", "thalassa", false, true),
+            ("tactical_target_nearest", Station.Tactical, "target", "nearest", false, false),
+            ("haddad_fire_missiles", Station.Tactical, "missiles", "", false, false),
+            ("weapons_guns_free", Station.Tactical, "gunsfree", "", false, false),
+            ("flight_launch_fighters", Station.Flight, "fighters", "", false, false),
+            ("zhao_recall_wing", Station.Flight, "wingreturn", "", false, true),
+            ("ops_mineral_scan", Station.Ops, "scan", "", false, false),
+            ("volkova_mine_platinum", Station.Ops, "mine", "platinum", false, false),
+            ("comms_status_report", Station.Comms, "status", "", false, false),
+            ("kahale_tell_wingman", Station.Comms, "relay", "mine", false, false),
+            ("bridge_belay", Station.Helm, BridgeOrders.Belay, "", false, false),
+            ("i_have_the_helm", Station.Helm, BridgeOrders.Belay, "helm", true, true),
+        };
+
+        [Test]
+        public void TheCrewsRecordedOrdersAreHeardAsThoseOrders()
+        {
+            NeedTheRecogniser();
+            var grammar = VoiceCommand.GrammarPhrases(One, Places);
+            var bad = new List<string>();
+            var weak = new List<string>();
+            int heardRight = 0;
+            foreach (var (name, station, kind, arg, alone, isWeak) in CrewOrders)
+                foreach (var voice in new[] { "male", "female" })
+                {
+                    string wav = $"crew_{name}_{voice}";
+                    var pcm = Recording(wav, out int rate);
+                    string heard = VoskRecognizer.RecognizeNow(pcm, pcm.Length, rate, grammar);
+                    Assert.That(heard, Is.Not.Null, VoskRecognizer.Error);
+                    string said = VoskRecognizer.WithoutUnknowns(heard, out _, out bool missing);
+                    // (in co-op, so it's the crew's only because a station or an officer was called)
+                    string words = null;
+                    var who = VoiceCommand.Hearer.Nobody;
+                    if (!missing) who = VoiceCommand.Route(new[] { said }, true, alone, One, null, out words, out _, out _);
+                    string got = $"{who}";
+                    bool right = false;
+                    if (who == VoiceCommand.Hearer.Crew)
+                    {
+                        var h = BridgeOrders.Read(words, alone);
+                        if (h != null && h.Understood)
+                        {
+                            var o = h.orders[0];
+                            got = string.Join(" + ", h.orders.Select(x => x.ToString()));
+                            right = o.station == station && o.kind == kind && string.Equals(o.arg ?? "", arg, StringComparison.OrdinalIgnoreCase)
+                                    && (name != "helm_chain" || (h.orders.Count == 2 && h.orders[1].kind == "dock"));
+                        }
+                        else got = "not understood";
+                    }
+                    if (right) { heardRight++; continue; }
+                    string line = $"{wav}: heard \"{heard}\", as {got}, not {station}: {kind} {arg}";
+                    if (isWeak) weak.Add(line); else bad.Add(line);
+                }
+            if (weak.Count > 0) Debug.Log("[VoskTests] misheard (known to be weak):\n" + string.Join("\n", weak));
+            Assert.That(bad, Is.Empty, string.Join("\n", bad));
+            Assert.That(heardRight, Is.GreaterThanOrEqualTo(CrewOrders.Length * 2 - 3), "most of the weak ones heard right too:\n" + string.Join("\n", weak));
         }
 
         [Test]

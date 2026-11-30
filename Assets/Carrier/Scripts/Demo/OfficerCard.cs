@@ -170,10 +170,12 @@ namespace CarrierGame.Demo
 
         void OnGUI()
         {
+            // (over the controls box, which reaches down this far: set in every event, before the
+            // early return, since Unity orders the GUI behaviours by what is set in Layout too)
+            GUI.depth = -10;
             if (Event.current.type != EventType.Repaint) return;
             Area = Rect.zero;
             if (!up || Alpha <= 0.002f || !HudSettings.ShowOfficers || Hud.ReelNoShip) return;
-            GUI.depth = -10;   // (over the controls box, should it reach down this far)
             var who = now.who;
             float s = Hud.S, a = Alpha;
             float pad = 8f * s, portrait = 112f * s;
@@ -196,6 +198,8 @@ namespace CarrierGame.Demo
 
             var old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, a);
+            // (a solid backing first: the controls box may be under it, and must not show through)
+            Hud.Fill(card, new Color(0.02f, 0.03f, 0.06f, 0.93f * a));
             Hud.Panel(card);
             Hud.Fill(new Rect(card.x, card.y, card.width, Mathf.Max(1f, 2f * s)), Fade(who.colour, a));
 

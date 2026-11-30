@@ -99,6 +99,7 @@ namespace CarrierGame.Tests
             Assert.That(BridgeCrew.HudLine, Does.StartWith("HELM"));
             yield return Until(() => Said(Station.Helm, "done_goto") || Said(Station.Helm, "cant_goto") || Said(Station.Helm, "cant"), 20f);
             Assert.That(Said(Station.Helm, "done_goto"), Is.True, crew.LastLine);
+            Assert.That(drive.Current, Is.EqualTo(WarpDrive.State.Ready), "said once out of the warp, not in its last stretch");
             Assert.That(Vector3.Distance(ship.transform.position, gilgal.Position), Is.LessThan(20000f), "there");
             Assert.That(drive.Warps, Is.GreaterThan(0), "by warp");
             yield return null;

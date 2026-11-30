@@ -25,8 +25,12 @@ namespace CarrierGame.Demo
         /// <summary>Pitch, elevator and roll input from the self-test; used while the player isn't flying.</summary>
         [System.NonSerialized] public float? autoPitch, autoElevator, autoRoll;
         /// <summary>The pilot is steering (the rudder, the nose, the elevator thrusters or the roll),
-        /// this frame: it takes the controls back from an auto-pilot.</summary>
-        public bool PilotFlying { get; private set; }
+        /// this frame: it takes the controls back from an auto-pilot. (Never while a panel, the
+        /// comms line or the warp drive has the controls. The tests set it too.)</summary>
+        public bool PilotFlying { get; internal set; }
+        /// <summary>The pilot is moving the throttle this frame (W / S, the left stick): the bridge
+        /// crew hands the ship back for it, as it does for the steering.</summary>
+        public bool PilotThrottle { get; internal set; }
 
         WarpDrive warp;
         /// <summary>The landing controller, if this level has one.</summary>
@@ -83,6 +87,8 @@ namespace CarrierGame.Demo
             bool panel = SystemMap.IsOpen || SystemMap.JustClosed || IndustryPanel.IsOpen || IndustryPanel.JustClosed || chatting;
             if (panel || warpFlying)
             {
+                // (the pilot's hands are off the controls: a key held as the panel opened isn't steering)
+                PilotFlying = PilotThrottle = false;
                 WatchDestruction();
                 if (!carrier.Destroyed)
                 {
@@ -139,6 +145,7 @@ namespace CarrierGame.Demo
                 }
             }
             PilotFlying = turn != 0f || pitch != 0f || lift != 0f || roll != 0f;
+            PilotThrottle = throttleRate != 0f;
             WatchDestruction();
             if (carrier.Destroyed) return;
             carrier.rudder = turn != 0f || !autoRudder.HasValue ? turn : autoRudder.Value;
@@ -349,28 +356,38 @@ namespace CarrierGame.Demo
         // ------------------------------------------------------------ mining
 
         /// <summary>Switch the mining laser on (it cuts the nearest deposit in range) or off.</summary>
-        public void ToggleMiningLaser()
+        public void ToggleMiningLaser() => ToggleMiningLaser(out _);
+
+        /// <summary>As the key does (ToggleMiningLaser); false, and why, if the laser wouldn't go on.</summary>
+        public bool ToggleMiningLaser(out string why)
         {
-            if (Laser == null) { NotFitted($"The {carrier.shipName.ToLower()} has no mining laser"); return; }
+            why = "";
+            if (Laser == null) { why = "we've no mining laser"; NotFitted($"The {carrier.shipName.ToLower()} has no mining laser"); return false; }
             if (miningLaser.On)
             {
                 miningLaser.TurnOff();
                 SoundFX.Ui(Sfx.UiClear);
                 Notices.Post("Mining laser off");
-                return;
+                return true;
             }
-            if (!miningLaser.TurnOn(out string why)) { NotFitted("Mining laser: " + why); return; }
+            if (!miningLaser.TurnOn(out why)) { NotFitted("Mining laser: " + why); return false; }
             SoundFX.Ui(Sfx.UiLock);
             Notices.Post($"Mining laser on: cutting the nearest deposit within {miningLaser.range / 1000f:F1} km");
             PadSupport.Rumble(0.15f, 0.1f, 0.2f);
+            return true;
         }
 
         /// <summary>Sweep for minerals: the finds are marked on screen.</summary>
-        public void MineralScan()
+        public void MineralScan() => MineralScan(out _);
+
+        /// <summary>As the key does (MineralScan); false, and why, if the sensor wouldn't sweep.</summary>
+        public bool MineralScan(out string why)
         {
-            if (Sensor == null) { NotFitted($"The {carrier.shipName.ToLower()} has no mineral sensor"); return; }
-            if (!sensor.Scan(out string why)) { NotFitted("Mineral scan: " + why); return; }
+            why = "";
+            if (Sensor == null) { why = "we've no mineral sensor"; NotFitted($"The {carrier.shipName.ToLower()} has no mineral sensor"); return false; }
+            if (!sensor.Scan(out why)) { NotFitted("Mineral scan: " + why); return false; }
             Notices.Post($"Mineral scan: sweeping out to {sensor.ScanRange / 1000f:F0} km");
+            return true;
         }
 
         public void ToggleManifest()

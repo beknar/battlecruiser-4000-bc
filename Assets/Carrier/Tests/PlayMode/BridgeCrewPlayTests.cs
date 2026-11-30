@@ -1,0 +1,239 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using CarrierGame.Demo;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace CarrierGame.Tests
+{
+    /// <summary>The bridge crew carrying orders out, given as they would be typed: the helm warps
+    /// to a place and says when it has arrived, docks at the station in range and undocks; flight
+    /// launches fighters; tactical targets the nearest enemy and fires missiles; and the player
+    /// steering takes the helm back from the crew's pilot ("You have the helm."), as "belay that"
+    /// does. The frigate, its drive, launcher and bay, the station and the enemies are made here;
+    /// the ship's controls (CarrierDemoInput) are never woken, as their Awake builds the whole
+    /// HUD: the crew only presses their keys, and the test steers for the player (PilotFlying).</summary>
+    public class BridgeCrewPlayTests : PlayModeFixture
+    {
+        CarrierController ship;
+        CarrierDemoInput demo;
+        WarpDrive drive;
+        BridgeCrew crew;
+        readonly List<(Station station, string text)> replies = new List<(Station, string)>();
+
+        void Heard(Station s, string text, bool urgent) => replies.Add((s, text));
+
+        [SetUp]
+        public void Rig()
+        {
+            Modes.Reset();
+            Targets.Reset(new Transform[0]);
+            replies.Clear();
+            Docking.QuickDock = true;     // (docking with the fade, quickly: the test is of the order)
+            var go = Make("Test frigate");
+            go.SetActive(false);
+            go.AddComponent<Health>().maxHealth = 1000f;
+            ship = go.AddComponent<CarrierController>();
+            ship.shipName = "Test frigate";
+            ship.maxSpeed = 100f;
+            drive = go.AddComponent<WarpDrive>();
+            drive.chargeTime = 0.3f;      // (a warp of a second or two)
+            drive.baseTravelTime = 0.3f;
+            drive.kmPerSecond = 2000f;
+            drive.arriveTime = 0.3f;
+            go.SetActive(true);
+            var controls = Make("Controls");
+            controls.SetActive(false);
+            demo = controls.AddComponent<CarrierDemoInput>();
+            demo.carrier = ship;
+            demo.ShipChanged();           // (its warp drive: Awake never runs)
+            crew = Make("Bridge crew").AddComponent<BridgeCrew>();
+            crew.demo = demo;
+            BridgeCrew.Replied += Heard;
+        }
+
+        [TearDown]
+        public void Clear()
+        {
+            BridgeCrew.Replied -= Heard;
+            Docking.QuickDock = false;
+            if (demo != null) demo.PilotFlying = false;
+            if (ship != null) foreach (var c in ship.Wing.ToList()) if (c != null) Object.Destroy(c.gameObject);
+            foreach (var m in Object.FindObjectsByType<Missile>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Object.Destroy(m.gameObject);
+            Modes.Reset();
+        }
+
+        bool Said(Station s, string key) => crew.Said.Contains((s, key));
+
+        static IEnumerator Until(System.Func<bool> done, float seconds)
+        {
+            float until = Time.time + seconds;
+            while (!done() && Time.time < until) yield return null;
+        }
+
+        Transform Enemy(string name, Vector3 at)
+        {
+            var go = Make(name, at);
+            go.AddComponent<TargetInfo>().displayName = name;   // (hostile, as a TargetInfo is)
+            go.AddComponent<Health>().maxHealth = 500f;
+            return go.transform;
+        }
+
+        [UnityTest]
+        public IEnumerator TheHelmWarpsToAPlaceAndSaysWhenWeHaveArrived()
+        {
+            var gilgal = Make("Gilgal", new Vector3(0f, 0f, 300000f)).AddComponent<WarpPoint>();
+            gilgal.displayName = "Gilgal";
+            gilgal.kind = WarpPoint.Kind.Station;
+            gilgal.arrivalDistance = 5000f;
+            yield return null;
+            Assert.That(crew.Take("Helm, warp to Gilgal"), Is.True);
+            Assert.That(Said(Station.Helm, "ack_goto"), Is.True, crew.LastLine);
+            Assert.That(replies.Last().station, Is.EqualTo(Station.Helm));
+            Assert.That(replies.Last().text, Does.Contain("Gilgal"));
+            Assert.That(crew.LastLine, Does.StartWith("HELM (Reyes): "));
+            Assert.That(crew.HasControls, Is.True, "the helm has the controls");
+            Assert.That(BridgeCrew.HudLine, Does.StartWith("HELM"));
+            yield return Until(() => Said(Station.Helm, "done_goto") || Said(Station.Helm, "cant_goto") || Said(Station.Helm, "cant"), 20f);
+            Assert.That(Said(Station.Helm, "done_goto"), Is.True, crew.LastLine);
+            Assert.That(Vector3.Distance(ship.transform.position, gilgal.Position), Is.LessThan(20000f), "there");
+            Assert.That(drive.Warps, Is.GreaterThan(0), "by warp");
+            yield return null;
+            Assert.That(crew.Pilot.enabled, Is.False, "the crew's pilot off: nothing more to fly");
+            Assert.That(crew.HasControls, Is.False);
+            Assert.That(demo.autoRudder.HasValue, Is.False, "the controls let go of");
+            Assert.That(BridgeCrew.HudLine, Is.Null);
+            // somewhere not on the charts: why not
+            crew.Take("Helm, warp to Nowhere At All");
+            Assert.That(Said(Station.Helm, "cant"), Is.True, crew.LastLine);
+            Assert.That(replies.Last().text, Does.Contain("Nowhere At All"));
+        }
+
+        [UnityTest]
+        public IEnumerator TheHelmDocksAtTheStationInRangeAndUndocks()
+        {
+            var station = Make("Test Station", new Vector3(0f, 0f, 700f));
+            var berth = new GameObject("Berth");
+            berth.transform.SetParent(station.transform, false);
+            var inst = station.AddComponent<Installation>();
+            inst.displayName = "Test Station";
+            inst.canDock = true;
+            inst.berth = berth.transform;
+            var dock = Make("Docking").AddComponent<Docking>();
+            dock.carrier = ship;
+            dock.drive = drive;
+            yield return null;
+            Assert.That(dock.Candidate(out string why), Is.EqualTo(inst), why);
+            crew.Take("Reyes, dock");
+            Assert.That(Said(Station.Helm, "ack_dock"), Is.True, crew.LastLine);
+            yield return Until(() => Docking.Docked, 10f);
+            Assert.That(Docking.Docked, Is.True);
+            Assert.That(dock.At, Is.EqualTo(inst));
+            yield return null;
+            Assert.That(Said(Station.Helm, "done_dock"), Is.True, crew.LastLine);
+            Assert.That(replies.Last().text, Does.Contain("Test Station"));
+            crew.Take("Helm, dock");
+            Assert.That(replies.Last().text, Does.Contain("already"), "docked already");
+            crew.Take("Helm, undock");
+            Assert.That(Said(Station.Helm, "ack_undock"), Is.True, crew.LastLine);
+            yield return Until(() => dock.Current == Docking.State.Free, 10f);
+            yield return null;
+            Assert.That(Said(Station.Helm, "done_undock"), Is.True, crew.LastLine);
+        }
+
+        [UnityTest]
+        public IEnumerator FlightLaunchesFighters()
+        {
+            var bay = Make("Flank bay").AddComponent<LaunchBay>();
+            bay.launchPoints = new[] { bay.transform };
+            bay.interval = 0.05f;
+            var proto = Make("Fighter");
+            proto.SetActive(false);      // (the craft launched are copies of it, asleep: the test is of the order)
+            ship.flankBays = new[] { bay };
+            ship.fighterPrefab = proto.AddComponent<Craft>();
+            ship.fighterStock = 6;
+            yield return null;
+            crew.Take("Flight, launch fighters");
+            Assert.That(Said(Station.Flight, "done_fighters"), Is.True, crew.LastLine);
+            Assert.That(ship.fighterStock, Is.EqualTo(4), "two from the bay");
+            yield return new WaitForSeconds(0.4f);
+            Assert.That(ship.Wing.Count, Is.EqualTo(2), "both out");
+            // none left aboard: flight says why not
+            ship.fighterStock = 0;
+            crew.Take("Bridge, launch fighters");
+            Assert.That(Said(Station.Flight, "cant"), Is.True, crew.LastLine);
+            Assert.That(replies.Last().text, Does.Contain("out of fighters"));
+        }
+
+        [UnityTest]
+        public IEnumerator TacticalTargetsTheNearestAndFiresMissiles()
+        {
+            var far = Enemy("Vrask Maw", new Vector3(0f, 0f, 9000f));
+            var near = Enemy("Vrask Skink", new Vector3(2000f, 0f, 2000f));
+            Targets.Reset(new[] { far, near });
+            var cells = Make("Missile cells");
+            cells.SetActive(false);       // (so its Awake sees the cells)
+            var launcher = cells.AddComponent<MissileLauncher>();
+            launcher.cells = new[] { cells.transform, cells.transform };
+            launcher.magazine = 4;
+            var proto = Make("Missile");
+            proto.SetActive(false);       // (the missiles fired are copies of it, asleep)
+            launcher.missilePrefab = proto.AddComponent<Missile>();
+            cells.SetActive(true);
+            ship.missiles = launcher;
+            yield return null;
+            // no target yet: missiles held, and why
+            crew.Take("Tactical, fire missiles");
+            Assert.That(Said(Station.Tactical, "cant"), Is.True, crew.LastLine);
+            Assert.That(launcher.Stock, Is.EqualTo(4));
+            crew.Take("Tactical, target the nearest, then fire missiles");
+            Assert.That(ship.target, Is.EqualTo(near), "the nearest");
+            Assert.That(Said(Station.Tactical, "done_target"), Is.True);
+            Assert.That(Said(Station.Tactical, "done_missiles"), Is.True, crew.LastLine);
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(launcher.Stock, Is.LessThan(4), "missiles away");
+            // another station called: tactical has it
+            crew.Take("Helm, target the Maw");
+            Assert.That(ship.target, Is.EqualTo(far));
+            Assert.That(replies.Last().station, Is.EqualTo(Station.Tactical));
+        }
+
+        [UnityTest]
+        public IEnumerator ThePlayerSteeringTakesTheHelmBack()
+        {
+            var skink = Enemy("Vrask Skink", new Vector3(0f, 0f, 6000f));
+            Targets.Reset(new[] { skink });
+            yield return null;
+            crew.Take("Tactical, attack the Skink");
+            Assert.That(Said(Station.Tactical, "ack_attack"), Is.True, crew.LastLine);
+            yield return null;
+            yield return null;
+            Assert.That(crew.Pilot != null && crew.Pilot.enabled, Is.True, "the crew's pilot flies her");
+            Assert.That(crew.HasControls, Is.True);
+            Assert.That(demo.autoRudder.HasValue, Is.True, "with the rudder");
+            Assert.That(ship.target, Is.EqualTo(skink));
+            demo.PilotFlying = true;      // (the player steers)
+            yield return null;
+            Assert.That(Said(Station.Helm, "helm_back"), Is.True, crew.LastLine);
+            Assert.That(replies.Last().station, Is.EqualTo(Station.Helm));
+            Assert.That(crew.Pilot.enabled, Is.False, "the pilot off");
+            Assert.That(crew.HasControls, Is.False);
+            Assert.That(demo.autoRudder.HasValue, Is.False, "the controls let go of");
+            demo.PilotFlying = false;
+            yield return null;
+            yield return null;
+            Assert.That(demo.autoRudder.HasValue, Is.False, "and not taken again");
+            // "belay that" stops it the same way
+            crew.Take("Tactical, attack the Skink");
+            yield return null;
+            Assert.That(crew.HasControls, Is.True);
+            crew.Take("Bridge, belay that");
+            Assert.That(Said(Station.Tactical, "belay"), Is.True, crew.LastLine);
+            Assert.That(crew.Pilot.enabled, Is.False);
+            Assert.That(crew.HasControls, Is.False);
+            Assert.That(demo.autoRudder.HasValue, Is.False);
+        }
+    }
+}

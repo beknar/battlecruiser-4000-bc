@@ -33,6 +33,9 @@ namespace CarrierGame.Demo
     /// any other message between games. Enter opens a line to type into (Enter sends it, Esc drops
     /// it); the last few messages show at the top left and fade; each one from someone else also
     /// goes to the captain's notices. The last 200 are kept here, numbered, for the bot's API to read.
+    /// A line to the bridge crew ("Helm, dock") is the crew's (BridgeCrew.Hear): shown here, marked
+    /// as to the bridge, with the crew's answers, and never sent; with a crew aboard the line opens
+    /// in single player too, for the crew's orders.
     /// </summary>
     public class CoopChat : MonoBehaviour
     {
@@ -130,6 +133,23 @@ namespace CarrierGame.Demo
             return true;
         }
 
+        /// <summary>The sender of a line shown in this game only (to the bridge crew, and its answers).</summary>
+        public const int LocalId = -1;
+
+        /// <summary>Show a line on the comms line here only: not sent, not passed on (Received),
+        /// not posted to the notices (the bridge crew posts its own).</summary>
+        public static void ShowLocal(string text)
+        {
+            text = Clean(text);
+            if (text.Length == 0) return;
+            Lines.Add(new Line { seq = ++LastSeq, time = Now, from = LocalId, name = "", text = text });
+            if (Lines.Count > Kept) Lines.RemoveAt(0);
+        }
+
+        /// <summary>The last line is one of this game's own, still to be seen (the comms line is
+        /// shown for it without co-op).</summary>
+        static bool LocalShowing => Lines.Count > 0 && Lines[Lines.Count - 1].from == LocalId && Now - Lines[Lines.Count - 1].time < 26.0;
+
         /// <summary>At most `limit` characters (MaxLength), without control characters or space round it.</summary>
         public static string Clean(string s, int limit = MaxLength)
         {
@@ -168,7 +188,8 @@ namespace CarrierGame.Demo
                 float j = Jamming.On(PlayerShips.Primary);
                 if (j > 0.05f) text = l.name + ":" + Jamming.Garble(text.Substring(l.name.Length + 1), j, l.seq);
             }
-            return bot ? text : $"{l.name}: {text}";
+            // (a line of this game's own, the bridge crew's: as it is)
+            return bot || l.name.Length == 0 ? text : $"{l.name}: {text}";
         }
 
         void Update()
@@ -178,17 +199,20 @@ namespace CarrierGame.Demo
             {
                 // (the text field takes the characters; Enter and Esc are read here, as the other
                 // panels read them, and never in the frame the line opened)
-                if (!CoopClient.Active) { Close(); return; }
+                if (!CoopClient.Active && !BridgeCrew.Aboard) { Close(); return; }
                 if (k == null || Time.frameCount <= openedFrame) return;
                 if (k.escapeKey.wasPressedThisFrame) { Close(); return; }
                 if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame)
                 {
-                    Say(draft);
+                    // (a line to the bridge crew is the crew's, and isn't sent)
+                    string said = draft;
                     Close();
+                    if (!BridgeCrew.Hear(said)) Say(said);
                 }
                 return;
             }
-            if (k == null || !CoopClient.Active || InputFocus.PanelUp) return;
+            // (with a crew aboard, the line opens in single player too: for the crew's orders)
+            if (k == null || (!CoopClient.Active && !BridgeCrew.Aboard) || InputFocus.PanelUp) return;
             if ((k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && InputFocus.Take(InputFocus.Panel.Chat))
             {
                 typing = true;
@@ -210,7 +234,7 @@ namespace CarrierGame.Demo
         void OnGUI()
         {
             Area = Rect.zero;
-            if (!CoopClient.Active && !typing) return;
+            if (!CoopClient.Active && !typing && !LocalShowing) return;
             // (the HUD's scale: the screen's height, and the player's text size)
             float s = Hud.S * 900f / 1080f;
             if (box == null)

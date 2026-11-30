@@ -50,6 +50,7 @@ namespace CarrierGame.Demo
         // the order before (back to it with no wrecks left), and its leader
         Order afterSalvage = Order.Hold;
         int afterSalvageLeader;
+        Transform afterSalvageShip;
         // where it was salvaging: the next wreck is looked for from there (after a sale, say)
         Vector3? salvagingAt;
         // wrecks it couldn't get to or strip (passed over this order)
@@ -129,6 +130,7 @@ namespace CarrierGame.Demo
             {
                 afterSalvage = Current == Order.Follow || Current == Order.Defend || Current == Order.Mine ? Current : Order.Hold;
                 afterSalvageLeader = LeaderId;
+                afterSalvageShip = LeaderShip;
             }
             if (Current == Order.Salvage) StopSalvageGear();
             LeaveLeader();
@@ -178,6 +180,12 @@ namespace CarrierGame.Demo
             {
                 if (o == Order.Defend) Defend(leader);
                 else Follow(leader);
+            }
+            // (the bridge crew's: back to the ship it followed or defended)
+            else if ((o == Order.Follow || o == Order.Defend) && afterSalvageShip != null)
+            {
+                if (o == Order.Defend) Defend(afterSalvageShip);
+                else Follow(afterSalvageShip);
             }
             else if (o == Order.Mine) Mine(MineField, MineChoice);
             else { Hold(); Doing = "holding position: nothing left to salvage"; }

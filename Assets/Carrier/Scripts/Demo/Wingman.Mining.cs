@@ -43,6 +43,7 @@ namespace CarrierGame.Demo
         // the order a Sell interrupted (back to it once sold; null: it was mining)
         Order? afterSale;
         int afterLeader;
+        Transform afterLeaderShip;
         // rocks it couldn't get to or cut (passed over till it goes to a field again)
         readonly System.Collections.Generic.HashSet<IMineralSource> skipped = new System.Collections.Generic.HashSet<IMineralSource>();
 
@@ -83,6 +84,7 @@ namespace CarrierGame.Demo
             {
                 afterSale = Current;
                 afterLeader = LeaderId;
+                afterLeaderShip = LeaderShip;
                 LeaveLeader();
                 Set(Order.Mine);
                 MineField = null;
@@ -399,6 +401,9 @@ namespace CarrierGame.Demo
                         afterSale = null;
                         if (o == Order.Defend && afterLeader != 0) Defend(afterLeader);
                         else if (o == Order.Follow && afterLeader != 0) Follow(afterLeader);
+                        // (the bridge crew's: back to the ship it followed or defended)
+                        else if (o == Order.Defend && afterLeaderShip != null) Defend(afterLeaderShip);
+                        else if (o == Order.Follow && afterLeaderShip != null) Follow(afterLeaderShip);
                         else Hold();
                         return;
                     }

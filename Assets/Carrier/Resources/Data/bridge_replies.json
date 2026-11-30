@@ -1,0 +1,105 @@
+{
+    "note": "The bridge crew's replies to orders (BridgeCrew, through BridgeReplies.Get): for each station, the acknowledgements (ack_), the outcomes (done_) and the refusals (cant), three or more ways to say each, one picked at random and never the same twice running. Blanks: {place}, {target}, {ore}, {why} and {what}. Their manner: Reyes (helm) calm, Haddad (tactical) clipped, Zhao (flight) brisk, Volkova (ops) precise, Kahale (comms) warm. They give the player no title: the captain is in command. here: called with nothing more; say_again: words that aren't an order; handoff: said first when another station was called for the order.",
+    "stations": [
+        {
+            "station": "helm",
+            "lines": [
+                { "key": "here", "say": ["Helm here.", "Reyes. Standing by.", "Helm. Ready when you are."] },
+                { "key": "say_again", "say": ["Say again?", "I didn't catch that. Say again?", "Sorry, again? I didn't follow."] },
+                { "key": "handoff", "say": ["Helm has it.", "That's the helm's. I have it.", "Helm will take that."] },
+                { "key": "cant", "say": ["Can't do that: {why}.", "Not possible just now: {why}.", "I can't: {why}."] },
+                { "key": "belay", "say": ["Aye. Belaying that.", "Understood. Standing down.", "As you were. Helm standing by."] },
+                { "key": "helm_back", "say": ["You have the helm.", "Aye. You have the helm.", "Helm is yours."] },
+                { "key": "ack_goto", "say": ["Aye. Laying in a course for {place}.", "Course laid in for {place}. Warp drive spooling.", "Understood. Taking us to {place}."] },
+                { "key": "ack_flyto", "say": ["Aye. Flying us over to {place}.", "Course laid in for {place}. On our way.", "Understood. Bringing us across to {place}."] },
+                { "key": "done_goto", "say": ["We've arrived at {place}.", "{place}, as ordered.", "Arrived. {place} is off the bow."] },
+                { "key": "already_there", "say": ["We're already at {place}.", "No need: we're at {place} now.", "{place} is where we are."] },
+                { "key": "cant_goto", "say": ["Can't warp to {place}: {why}.", "Can't warp yet: {why}.", "No warp to {place} just now: {why}."] },
+                { "key": "ack_dock", "say": ["Aye. Bringing us in to {place}.", "Taking us in to dock at {place}.", "Understood. Lining up on {place}'s berth."] },
+                { "key": "done_dock", "say": ["Docked at {place}. Moorings secure.", "We're alongside {place}.", "Docked at {place}."] },
+                { "key": "ack_undock", "say": ["Aye. Casting off from {place}.", "Undocking from {place}.", "Releasing the moorings. Easing us out."] },
+                { "key": "done_undock", "say": ["We're clear of {place}.", "Clear of the berth.", "Undocked and clear."] },
+                { "key": "ack_land", "say": ["Aye. Taking us down to {place}.", "Beginning our descent to {place}.", "Understood. Landing on {place}."] },
+                { "key": "done_land", "say": ["Down on {place}.", "We're on the ground at {place}.", "Touchdown. Welcome to {place}."] },
+                { "key": "ack_takeoff", "say": ["Aye. Taking her up.", "Lifting off. Climbing to orbit.", "Understood. Back to orbit."] },
+                { "key": "done_takeoff", "say": ["Back in orbit.", "We're clear of the surface.", "Orbit reached."] },
+                { "key": "done_stop", "say": ["All stop. Holding position.", "Aye. Full stop.", "Engines to zero. We're holding."] },
+                { "key": "done_comeabout", "say": ["Coming about onto {target}.", "Aye. Bringing the guns to bear on {target}.", "Turning to put {target} on the broadside."] },
+                { "key": "done_approach", "say": ["Closing on {target}.", "Aye. Taking us in to {target}.", "Moving in on {target}."] },
+                { "key": "ack_follow", "say": ["Aye. Falling in on {target}.", "Keeping station on {target}.", "Understood. Forming up on {target}."] },
+                { "key": "done_where", "say": ["We're {what}.", "Our position: {what}.", "Right now we're {what}."] }
+            ]
+        },
+        {
+            "station": "tactical",
+            "lines": [
+                { "key": "here", "say": ["Tactical.", "Haddad. Go.", "Weapons. Ready."] },
+                { "key": "say_again", "say": ["Say again.", "Repeat that.", "Didn't copy. Again."] },
+                { "key": "handoff", "say": ["Tactical has it.", "Weapons. Taking that.", "Mine. Tactical has it."] },
+                { "key": "cant", "say": ["Negative: {why}.", "Can't. {why}.", "Unable: {why}."] },
+                { "key": "belay", "say": ["Belayed.", "Standing down.", "Weapons standing down."] },
+                { "key": "done_target", "say": ["Target locked: {target}.", "Locked. {target}.", "{target}. Locked on."] },
+                { "key": "done_cleartarget", "say": ["Target cleared.", "Lock released.", "Clear. Guns stowed."] },
+                { "key": "ack_attack", "say": ["Engaging {target}.", "Attacking. {target}.", "Weapons hot. Going after {target}."] },
+                { "key": "done_attack", "say": ["{target} destroyed.", "Target down. {target}.", "{target} is gone."] },
+                { "key": "ack_defend", "say": ["Covering {target}.", "Moving to defend {target}.", "On it. Guarding {target}."] },
+                { "key": "done_missiles", "say": ["Missiles away.", "Salvo out. {target}.", "Birds away. Tracking {target}."] },
+                { "key": "done_maingun", "say": ["Main gun charging. Keep the bow on.", "Bow gun charging.", "Charging. Ten seconds."] },
+                { "key": "done_gunsfree", "say": ["Guns free.", "Weapons free.", "Free to fire."] },
+                { "key": "done_holdfire", "say": ["Holding fire.", "Guns tight.", "Cease fire. Guns holding."] }
+            ]
+        },
+        {
+            "station": "flight",
+            "lines": [
+                { "key": "here", "say": ["Flight!", "Zhao here, go!", "Hangar deck, ready!"] },
+                { "key": "say_again", "say": ["Say again?", "Missed that, again?", "Come again?"] },
+                { "key": "handoff", "say": ["Flight's got it!", "Hangar has that one.", "On it, flight deck."] },
+                { "key": "cant", "say": ["No can do: {why}.", "Can't, {why}.", "Not happening: {why}."] },
+                { "key": "belay", "say": ["Belaying! Holding the deck.", "Got it, standing down.", "Scrubbed. Deck's quiet."] },
+                { "key": "done_fighters", "say": ["Fighters launching!", "Fighters away!", "Launching fighters now!"] },
+                { "key": "done_drones", "say": ["Drones launching!", "Drones away!", "Sending the drones out!"] },
+                { "key": "done_dropships", "say": ["Dropships launching!", "Dropships away!", "Dropships out the bay doors!"] },
+                { "key": "done_wingattack", "say": ["Wing's going in on {target}!", "Sending the wing at {target}!", "Wing, attack {target}! They're on it."] },
+                { "key": "done_wingescort", "say": ["Wing forming up on us!", "Escort it is, they're coming round.", "Wing's on escort!"] },
+                { "key": "done_wingreturn", "say": ["Recalling the wing!", "Bringing them home!", "Wing's coming back aboard!"] }
+            ]
+        },
+        {
+            "station": "ops",
+            "lines": [
+                { "key": "here", "say": ["Operations.", "Volkova. Ready.", "Operations standing by."] },
+                { "key": "say_again", "say": ["I did not understand the order. Please repeat it.", "Please restate the order.", "That was not an order I recognise. Again, please."] },
+                { "key": "handoff", "say": ["Operations will take that.", "That falls to Operations. Proceeding.", "Operations has it."] },
+                { "key": "cant", "say": ["Not possible: {why}.", "I cannot: {why}.", "Unable to comply: {why}."] },
+                { "key": "belay", "say": ["Operations standing down.", "Halting all operations.", "Stopped. All systems safe."] },
+                { "key": "remark", "say": ["Note: {what}.", "For the record: {what}.", "Observation: {what}."] },
+                { "key": "done_scan", "say": ["Mineral scan started. Results in a few seconds.", "Sweeping for deposits now.", "Scan running. Stand by for the readings."] },
+                { "key": "ack_mine", "say": ["Mining {place}. I will sell the ore when the hold is full.", "Proceeding to mine {place}. The ore is sold when the hold is full.", "Understood: mining {place}, then selling the full hold."] },
+                { "key": "ack_mine_ore", "say": ["Mining for {ore} at {place}. I will sell the ore when the hold is full.", "Proceeding: {ore}, at {place}. The ore is sold when the hold is full.", "Understood: the richest {ore} rocks at {place}, then a sale."] },
+                { "key": "done_sold", "say": ["Sale complete: {what}.", "The ore is sold: {what}.", "Transaction recorded: {what}."] },
+                { "key": "done_laseron", "say": ["Mining laser on.", "Laser active. Cutting.", "Mining laser engaged."] },
+                { "key": "done_laseroff", "say": ["Mining laser off.", "Laser powered down.", "Mining laser disengaged."] },
+                { "key": "ack_salvage", "say": ["Salvaging the wreck of {target}.", "Proceeding to the wreck of {target}.", "Understood: the wreck of {target} first, then any others near it."] },
+                { "key": "done_salvage", "say": ["Salvage complete: {what}.", "The salvage run is finished: {what}.", "Salvage concluded: {what}."] },
+                { "key": "ack_sell", "say": ["Taking the ore to the nearest market.", "Proceeding to sell the ore.", "Understood: to market with the ore."] },
+                { "key": "done_cargo", "say": ["Hold report: {what}", "The hold: {what}", "Cargo, precisely: {what}"] },
+                { "key": "done_jettison", "say": ["Jettisoning the {ore}.", "The {ore} is going over the side.", "{ore} jettisoned."] }
+            ]
+        },
+        {
+            "station": "comms",
+            "lines": [
+                { "key": "here", "say": ["Comms here! What can I do for you?", "Kahale, listening.", "Comms is open for you."] },
+                { "key": "say_again", "say": ["Sorry, I didn't catch that. Say again?", "Could you say that again for me?", "I'm not sure what you need. One more time?"] },
+                { "key": "handoff", "say": ["I've got that one!", "Comms will handle it.", "Leave that with me."] },
+                { "key": "cant", "say": ["I'm sorry, I can't: {why}.", "I'd love to, but {why}.", "That won't work, I'm afraid: {why}."] },
+                { "key": "belay", "say": ["Okay, cancelling that.", "No problem, it's called off.", "Got it, standing down."] },
+                { "key": "nobody", "say": ["There's no one out there to pass it to.", "I'm sorry, there's no one to pass it to.", "Nobody's on the channel to hear it."] },
+                { "key": "done_relay", "say": ["Passed to {target}: {what}.", "Sent to {target}: {what}.", "{target} has it now: {what}."] },
+                { "key": "done_lastmessage", "say": ["The last message: {what}", "Here's the last one in: {what}", "Last on the channel: {what}"] },
+                { "key": "done_status", "say": ["Status: {what}", "Here's where we stand: {what}", "All stations report: {what}"] }
+            ]
+        }
+    ]
+}

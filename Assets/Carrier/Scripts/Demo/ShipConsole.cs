@@ -396,6 +396,9 @@ namespace CarrierGame.Demo
             }
             if (cc.HasHangar)
                 lines.Add($"Hangar  fighters {cc.fighterStock}  drones {cc.droneStock}  dropships {cc.dropshipStock}");
+            // the bridge crew flying her: which station, and what it is doing
+            string crew = BridgeCrew.HudLine;
+            if (crew != null) lines.Add(crew);
             string dock = Docking.Instance != null ? Docking.Instance.HudText() : null;
             if (dock != null) lines.Add(dock);
             string land = PlanetLanding.Instance != null ? PlanetLanding.Instance.HudText() : null;

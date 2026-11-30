@@ -4,7 +4,7 @@ namespace CarrierGame.Demo
 {
     /// <summary>
     /// What a level needs around the player's controls: the HUD, co-op (idle until connected)
-    /// and the panel to connect with, the start menu (frigate and captain), the pause menu, the frame rate, the window, and the
+    /// and the panel to connect with, the start menu (frigate and captain), the bridge crew, the pause menu, the frame rate, the window, and the
     /// gamepad (set up, and its rumble stopped whenever the game loses focus).
     /// </summary>
     public class GameSession : MonoBehaviour
@@ -21,6 +21,8 @@ namespace CarrierGame.Demo
             go.AddComponent<CoopMenu>().demo = demo;
             go.AddComponent<StartMenu>();
             go.AddComponent<GameSession>();
+            // the bridge crew, to take orders (not aboard an AI player's ship: its pilot flies it)
+            if (!CoopBot.Enabled) go.AddComponent<BridgeCrew>().demo = demo;
             return hud;
         }
 

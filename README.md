@@ -1962,7 +1962,8 @@ the right station with their mishearings put right, the crew first and then the 
 grammar, her face for each answer, and an answer on her card or as text, never both);
 `VoskTests` (the crew's recorded orders, in a man's and a woman's voice, heard as those orders);
 `BridgeCrewPlayTests` (PlayMode: the orders carried out, and an answer on her card as she starts
-to say it, or as text).
+to say it, or as text); and the `bridge` stage of `run_tests.py` (`-bridgetest`: a run through
+every station in the Star System, each answer checked on her card and in her voice).
 
 ## Controls
 
@@ -2927,7 +2928,7 @@ The games run one at a time, in a 1280x720 window.
 | `build` | the builds (with `--build`) |
 | `serverproc` | the server program, end to end |
 | `autotest` | the deprecated Carrier Demo and Asteroid Ambush autotests: run only when named (`--only autotest --build`) |
-| `hud`, `modes`, `nav`, `services`, `fleet`, `ships`, `water`, `industry`, `crew`, `strike`, `vrask`, `sensors`, `greys`, `empire`, `coop`, `system`, `land`, `orbit`, `station` | the Star System self-tests |
+| `hud`, `modes`, `bridge`, `nav`, `services`, `fleet`, `ships`, `water`, `industry`, `crew`, `strike`, `vrask`, `sensors`, `greys`, `empire`, `coop`, `system`, `land`, `orbit`, `station` | the Star System self-tests |
 | `web` | the web build's co-op test |
 
 `--quick` runs `tools`, `server`, `unity`, `serverproc`, `autotest`, `hud` and `coop`.
@@ -3119,6 +3120,18 @@ Each part can also be run alone:
   range and targets the one chosen; lining up (C) turns the ship until its guns bear, and
   steering takes the helm back; a hostile destroyed leaves a wreck, listed in the menu, chosen
   there, and Z strips it into the hold.
+  Add `-bridgetest` (or `?bridgetest` on the web) to test the bridge crew, by orders typed as on
+  the comms line (Enter opens it in single player for them): `Helm, warp to Lantern Arcology,
+  then dock` (the warp, "arrived" once out of it, the docking), `Helm, undock`, a warp to the
+  Inner Belt; there `Ops, mineral scan` and `Ops, mine` (the crew's pilot flies to a rock and the
+  laser cuts it), stopped by `Bridge, belay that`; `Tactical, target the nearest` on a practice
+  raider, `Helm, fire missiles` (tactical takes it: a salvo, or why not on a ship with none) and
+  `Tactical, attack` (the pilot at it, the guns firing), until steering takes the helm back
+  ("You have the helm."); `Flight, launch fighters` and `recall the wing` (on a ship with no
+  hangar, Zhao says so); and `Comms, tell the wingman to mine`, with no one to pass it to. Every
+  answer must be on the right officer's card, with her name, said in her voice (a stock clip or
+  the live voice), and not a notice as well; once more with the officers as text only, a notice
+  instead. Pictures of the cards are taken as `bridge_*.png`. It takes about five minutes.
   Add `-fleettest` (or `?fleettest` on the web) to test the fleet: a Halberd and a Rapier berthed
   at the Kestrel Deep Yard; there the Halberd joins the fleet crewed and the Rapier is towed (the
   leader at half speed, its warps twice as long); the fleet mode's menu lists them; the Halberd

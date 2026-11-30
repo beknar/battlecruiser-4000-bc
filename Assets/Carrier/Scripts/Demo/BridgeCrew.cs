@@ -541,8 +541,18 @@ namespace CarrierGame.Demo
             var pl = FlyWith();
             pl.Goto(p);
             Say(o, "ack_goto", ("place", p.displayName));
-            var t = Piloted(o, pl, () => pl.Current == Wingman.Order.Goto ? 0 : pl.Doing.StartsWith("arrived") ? 1 : -1,
-                            () => Say(Station.Helm, "done_goto", ("place", p.displayName)));
+            // (the pilot calls it arrived within 20 km, still in the warp's last stretch: over
+            // once the drive is out of it, so "we've arrived" isn't said in the tunnel, and a
+            // "then dock" after it isn't refused as in warp; its "arrived" kept, as holding
+            // after it says "holding position")
+            bool arrived = false;
+            var t = Piloted(o, pl, () =>
+            {
+                if (pl.Current == Wingman.Order.Goto) return 0;
+                if (pl.Doing.StartsWith("arrived")) arrived = true;
+                if (!arrived) return -1;
+                return drive.Current == WarpDrive.State.Ready ? 1 : 0;
+            }, () => Say(Station.Helm, "done_goto", ("place", p.displayName)));
             t.failed = () => Say(Station.Helm, "cant_goto", ("place", p.displayName), ("why", Rest(Why(pl.Doing))));
             task = t;
             return Result.Going;

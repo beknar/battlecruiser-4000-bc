@@ -31,6 +31,7 @@ Stages, in order (--quick runs the ones marked *):
   fleet        -fleettest: the fleet: ships joining at a yard crewed or towed, orders, following, attacking, warping with the leader, losses
   services     -servicestest: the services mode: a station's trade page (sell at worth, buy at a markup), dropping crew off, a refinery buying minerals only
   modes        -modestest: the modes of play: their keys, the controls box, their menus over a game that goes on, lining up on a target
+  bridge       -bridgetest: the bridge crew by typed orders: the helm's warp, docking and undocking, ops' scan and mining, tactical's target, missiles and attack, flight's wing, comms' message, belay that and steering taking the helm back; each answer on the right officer's card, in her voice, and not as a notice too
   coop *       Star System -systemtest -cooptest against the scripted bot (Tools/CoopTest/bot.py)
   aibot        the AI wingman: Star System -coopbot (headless) checked as a player sees it, through its
                API and through the MCP server (Tools/CoopAI/aibot_test.py)
@@ -70,7 +71,7 @@ WINDOW = ["-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", 
 WINDOWS = os.name == "nt"
 EXE = ".exe" if WINDOWS else ""
 
-STAGES = ["tools", "server", "unity", "build", "serverproc", "autotest", "hud", "modes", "nav", "services", "fleet", "ships", "water", "industry", "crew", "stream", "approach", "strike", "vrask", "sensors", "greys", "empire", "coop",
+STAGES = ["tools", "server", "unity", "build", "serverproc", "autotest", "hud", "modes", "bridge", "nav", "services", "fleet", "ships", "water", "industry", "crew", "stream", "approach", "strike", "vrask", "sensors", "greys", "empire", "coop",
           "aibot", "web", "system", "land", "orbit", "station", "ninehells"]
 QUICK = ["tools", "server", "unity", "serverproc", "hud", "modes", "coop"]
 # stages of the deprecated games (Carrier Demo, Asteroid Ambush): run only when named with --only
@@ -89,6 +90,7 @@ SELFTESTS = {
     "greys": (["-greystest"], 900),
     "empire": (["-empiretest"], 900),
     "modes": (["-modestest"], 600),
+    "bridge": (["-bridgetest"], 900),
     "nav": (["-navtest"], 2100),
     "services": (["-servicestest"], 900),
     "fleet": (["-fleettest"], 900),

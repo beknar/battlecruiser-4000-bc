@@ -74,6 +74,8 @@ namespace CarrierGame.Demo
             t.strikeOnly = LaunchArgs.Switch("striketest");
             // -modestest (or ?modestest): only the modes of play
             t.modesOnly = LaunchArgs.Switch("modestest");
+            // -bridgetest (or ?bridgetest): only the bridge crew (typed orders to every station)
+            t.bridgeOnly = LaunchArgs.Switch("bridgetest");
             // -navtest (or ?navtest): only the navigation mode (places, points of interest, auto-travel)
             t.navOnly = LaunchArgs.Switch("navtest");
             // -servicestest (or ?servicestest): only the services (trading, dropping crew off)
@@ -259,6 +261,13 @@ namespace CarrierGame.Demo
             if (modesOnly)
             {
                 yield return ModesTest(kb);
+                Log("done");
+                if (!web) Application.Quit();
+                yield break;
+            }
+            if (bridgeOnly)
+            {
+                yield return BridgeTest(kb);
                 Log("done");
                 if (!web) Application.Quit();
                 yield break;

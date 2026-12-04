@@ -71,7 +71,9 @@ namespace CarrierGame
         /// <summary>The points of interest at a place, nearest to `from` first.</summary>
         public static List<WarpPoint> PointsOfInterest(WarpPoint place, Vector3 from) =>
             WarpPoint.All.Where(w => w != null && w != place && PlaceOf(w) == place)
-                         .OrderBy(w => (w.Position - from).sqrMagnitude).ToList();
+                         // (nearest first, to the kilometre; ties, such as the northern and southern reaches,
+                         // by name, so the order doesn't turn on float noise)
+                         .OrderBy(w => Mathf.Round((w.Position - from).magnitude / 1000f)).ThenBy(w => w.displayName, System.StringComparer.Ordinal).ToList();
 
         /// <summary>Everything round a place, as the system map lists it: for a planet, its moons
         /// first (nearest it first), then its own points of interest (its landmarks, stations and

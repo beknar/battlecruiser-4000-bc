@@ -140,9 +140,12 @@ namespace CarrierGame.Demo
         /// every line is the crew's, as there's no one else to talk to); else to a wingman, as
         /// it was said. Nobody: nothing heard, or no crew and no wingman (`bots` empty) to give it
         /// to. `to`: the wingman it went to; `corrected`: what was put right (null: nothing).
+        /// `crewOrders`: in co-op with no AI wingman in this level (BridgeCrew.UnaddressedIsCrews),
+        /// an order the crew understands is theirs though it calls no station, unless it is to
+        /// a wingman or a player by name.
         /// </summary>
         public static Hearer Route(IList<string> guesses, bool crew, bool alone, IList<string> bots, string lastSpokenTo,
-                                   out string words, out string to, out string corrected, IList<string> people = null)
+                                   out string words, out string to, out string corrected, IList<string> people = null, bool crewOrders = false)
         {
             words = null;
             to = null;
@@ -159,6 +162,12 @@ namespace CarrierGame.Demo
                 {
                     string c = FixCall(g, alone, out string fix);
                     if (IsCrewOrder(c, alone)) { words = c; corrected = fix ?? other; return Hearer.Crew; }
+                    if (crewOrders && !alone && !BridgeCrew.ToSomeone(c, (bots ?? new string[0]).Concat(people ?? new string[0])) && IsCrewOrder(c, true))
+                    {
+                        words = c;
+                        corrected = fix ?? other;
+                        return Hearer.Crew;
+                    }
                 }
                 if (wingmen)
                 {

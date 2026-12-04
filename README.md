@@ -1900,15 +1900,19 @@ Your ship has a bridge crew: five stations, each with its own officer, who take 
 answer in her own voice with her card on the HUD, and carry them out. Give an order by typing it
 on the comms line (**Enter**, in single player too) or by saying it (hold **`**, with Voice
 commands on): `Helm, warp to Gilgal`. An order to the crew is handled in your own game and never
-sent over co-op. In single player every line goes to the crew; in co-op only one that starts with
-a station or an officer does, and the rest go to the wingman and the channel as before.
+sent over co-op. In single player every line goes to the crew. In co-op one that starts with a
+station, an officer or `Bridge` always does; one that calls nobody (`attack my target`) does when
+it's an order the crew understands and there's no AI wingman in your level (none at all, or the
+wingman in another system, where it can't see your ship to help); with a wingman here it goes to
+the wingman, as before. A line to someone by name (`Wingman, ...`, a player's name, `everyone`)
+and talk go on the channel. Whoever takes it says so: her card, or the wingman's line on comms.
 
 | Station | Called by | Officer (her piping) | Orders |
 | --- | --- | --- | --- |
 | Helm | `Helm`, `Navigation`, `Nav` | Lieutenant Sofia Reyes (emerald green) | `warp to <place>` (or `fly to`, `set a course for`; a point of interest where you are is flown to, as the map's FLY TO does), `dock` (the station in range, or the nearest here, flown in to), `undock`, `land`, `take off`, `full stop`, `come about` (line up on the target), `fly to the target`, `follow <ship>` (the wingman, a player, a ship of the fleet), `where are we` |
-| Tactical | `Tactical`, `Weapons`, `Guns` | Lieutenant Commander Zara Haddad (crimson) | `target the nearest`, `next target`, `target <name>`, `target the wingman's`, `clear the target`, `attack [<name>]`, `defend <ship>`, `fire missiles`, `charge the main gun`, `guns free`, `hold fire` |
+| Tactical | `Tactical`, `Weapons`, `Guns` | Lieutenant Commander Zara Haddad (crimson) | `target the nearest`, `next target`, `target <name>`, `target the wingman's`, `clear the target`, `attack [<name>]`, `attack my target`, `defend <ship>`, `fire missiles`, `charge the main gun`, `guns free`, `hold fire` |
 | Flight | `Flight`, `Hangar`, `CAG` | Lieutenant Mei Zhao (yellow) | `launch fighters`, `launch drones`, `launch dropships`, `wing attack`, `wing escort`, `recall the wing` |
-| Ops | `Ops`, `Operations`, `Science` | Lieutenant Nadia Volkova (violet) | `mineral scan`, `mine [<ore>] [at <field>]`, `mining laser on` / `off`, `salvage`, `sell the ore`, `cargo report`, `jettison <ore>` |
+| Ops | `Ops`, `Operations`, `Science` | Lieutenant Nadia Volkova (violet) | `mineral scan`, `mine [<ore>] [at <field>]`, `mining laser on` / `off`, `salvage [the wreck of <name>]`, `salvage my target` / `salvage it`, `sell the ore`, `cargo report`, `jettison <ore>` |
 | Comms | `Comms`, `Communications` | Ensign Leilani Kahale (white) | `tell the wingman <message>`, `tell everyone <message>` (co-op only; without it, there's no one to pass it to), `last message`, `status report` |
 
 - **Calling them.** A station, an officer's name (`Reyes, dock`), her rank and name (`Lieutenant
@@ -1958,6 +1962,18 @@ a station or an officer does, and the rest go to the wingman and the channel as 
   Docking, landing and travel at the place you're at go as the K key and the map's buttons do; the
   rest press your own keys for you. While the crew has the controls the console says what it is
   doing (`HELM: warping to Gilgal`).
+- **Your target.** `attack` and `attack my target` go for what you have locked if it's hostile;
+  a lock that isn't is refused with its name and side ("Lantern Arcology isn't hostile: it's
+  friendly"). With nothing locked, or the lock destroyed, tactical takes the nearest hostile and
+  says so ("Engaging Vrask Skink, the nearest hostile."). The attack is done when the target is
+  destroyed ("Vrask Skink destroyed."); if it goes first, tactical says why ("it warped out, or
+  left", "out of sensor range") rather than "can't".
+- **Salvaging your target.** Wrecks can't be locked (they're chosen in the combat menu), so
+  `salvage my target` (`salvage it`, `salvage that`, `salvage the target`) means, in turn: the
+  wreck chosen in the combat menu, or the one the beam is on; the wreck of what you have locked,
+  once it's destroyed (matched to the ship it was, not by name), or of the ship that was locked
+  when it died; with the lock still alive, "Vrask Skink isn't a wreck yet"; with nothing,
+  "nothing chosen to salvage".
 - **Several at once**: `Helm, warp to Gilgal, then dock`, one after another; one that can't be done
   calls off the rest.
 - **Taking the controls back.** `Belay that`, `cancel`, `as you were` or `I have the helm` stops
@@ -1980,11 +1996,14 @@ a station or an officer does, and the rest go to the wingman and the channel as 
 
 Tests: `BridgeOrdersTests` and `CrewVoiceTests` (EditMode: who an order is for, spoken words to
 the right station with their mishearings put right, the crew first and then the wingman, the
-grammar, her face for each answer, and an answer on her card or as text, never both);
+grammar, her face for each answer, and an answer on her card or as text, never both; `salvage my
+target` and `salvage it` read as the lock, and the co-op rule for an order to nobody);
 `VoskTests` (the crew's recorded orders, in a man's and a woman's voice, heard as those orders);
-`BridgeCrewPlayTests` (PlayMode: the orders carried out, and an answer on her card as she starts
-to say it, or as text); and the `bridge` stage of `run_tests.py` (`-bridgetest`: a run through
-every station in the Star System, each answer checked on her card and in her voice).
+`BridgeCrewPlayTests` (PlayMode: the orders carried out, salvage with a wreck chosen, a dead
+ship locked, a live one and nothing, and an answer on her card as she starts to say it, or as
+text); and the `bridge` stage of `run_tests.py` (`-bridgetest`: a run through every station in
+the Star System, each answer checked on her card and in her voice, then `attack my target` and
+`salvage my target` alone and in co-op).
 
 ## Controls
 
@@ -2507,7 +2526,7 @@ every bot. Politeness is left off an order: `Wingman, can you mine some asteroid
 | `mine <mineral>` | Mines the rocks richest in that mineral, in the field it's at or the nearest (`mine gold at the Inner Belt` names one). The laser takes a rock's whole mix, so it's the rocks with the biggest share of it in sensor range (12 km); rocks as rich are taken biggest first, then nearest. A mineral is known by its name or symbol, in any case, singular or plural (`platinum`, `Pt`, `He-3`, `helium 3`, `rare earths`, `diamond`, `ice` for water), and is matched before a field's name. `mine for gold`, `go after helium-3`, `go for gold`, `look for platinum` and `mine at the Inner Belt for gold` do the same. With none of it in the rocks in range it says "no platinum in the rocks here; mining what's worth most" (once each time it reaches a field) and mines the most valuable instead. The answer, the HUD's line and `/status` say what it's after ("mining for platinum in Inner Belt"). |
 | `mine the most valuable ore` | Mines the rocks worth most a tonne (the whole mix, at the market's prices) in sensor range, the biggest first among those worth the same. `mine the best rocks`, `mine the richest asteroids`, `go after the most valuable ore` and `hunt for the best rocks at the Outer Drift` do the same. |
 | `sell` | Takes the ore aboard to the nearest market now, sells it, then goes back to mining. |
-| `salvage` | Strips the wrecks fights leave, with the salvage beam a player has: the nearest within 30 km, warping to it if it's more than 15 km off, then flying in till the beam reaches it (1.5 km and the wreck's size), and holding still in combat mode while the beam takes a sixth of it a second. When it's stripped it takes the next wreck near, and with none left it says so ("nothing left to salvage; 84 t taken") and goes back to the order before (following or defending its leader, mining, or holding). With the hold full it warps to the nearest market, docks, sells everything aboard (steel plate, aluminium sheet, copper wire, parts, any ore) and goes back to the wrecks. A fight near it is fought first, the beam off, then it says "back to salvaging". `scavenge`, `salvage the wrecks`, `salvage that wreck` and `start salvaging` do the same; `salvage the wreck of the Fang Hunter` (or `salvage the Fang Hunter`) starts with that one, matched by name as a target's is. With no wreck near it says "nothing to salvage within 30 km". Every game has its own wrecks, so what it takes is never a player's. The HUD's line says which wreck it's on and the tonnes aboard ("salvaging the wreck of Pirate Cruiser: 64 t aboard"), and `/status` has the step, the wreck, what's left in it and the wrecks near. |
+| `salvage` | Strips the wrecks fights leave, with the salvage beam a player has: the nearest within 30 km, warping to it if it's more than 15 km off, then flying in till the beam reaches it (1.5 km and the wreck's size), and holding still in combat mode while the beam takes a sixth of it a second. When it's stripped it takes the next wreck near, and with none left it says so ("nothing left to salvage; 84 t taken") and goes back to the order before (following or defending its leader, mining, or holding). With the hold full it warps to the nearest market, docks, sells everything aboard (steel plate, aluminium sheet, copper wire, parts, any ore) and goes back to the wrecks. A fight near it is fought first, the beam off, then it says "back to salvaging". `scavenge`, `salvage the wrecks`, `salvage that wreck` and `start salvaging` do the same; `salvage the wreck of the Fang Hunter` (or `salvage the Fang Hunter`) starts with that one, matched by name as a target's is. `salvage my target` (`my lock`, `what I'm targeting`) starts with the wreck of what whoever said it has locked (`tg`, as `attack my target` reads it): every game has its own wrecks, so it finds its own, left by that enemy in its game; with the enemy still alive it says "Vrask Skink isn't a wreck yet", and "you've nothing locked" with no lock. With no wreck near it says "nothing to salvage within 30 km". Every game has its own wrecks, so what it takes is never a player's. The HUD's line says which wreck it's on and the tonnes aboard ("salvaging the wreck of Pirate Cruiser: 64 t aboard"), and `/status` has the step, the wreck, what's left in it and the wrecks near. |
 | `give me the parts` | Hands the parts aboard to whoever asked (as `give me your ore` does), and from then on keeps the parts it salvages for them rather than selling them, handing them over whenever that player is within 50 km (every 5 s at most; a minute later if their hold was full). Parts kept past half its hold are sold after all, so they can't fill it for ever. With none aboard yet it says it'll keep them. |
 | `cargo` | Reports what is in its hold (ore and goods by weight, the most first, then parts), how full the hold is, and its credits. `what's in your hold?`, `how full is your hold?`, `inventory` and `manifest` do the same. |
 | `give [N] credits [to <name>]` | Transfers credits from its hold to that player (whoever asked, if no name is given): N (`give me 500 credits`, `transfer 2k credits to Ann`, `give Ann 500 credits`, `pay me 300`), half (`give me half your credits`) or all (`give me all your credits`). Without an amount it asks how many. The player's game adds them to the ship's hold and says so. Credits go only to human players in the same level, and only from a player the server let in with an AI key (on an open server, one that says it is a bot). They come back to the wingman if the player's game doesn't confirm them within 10 s, and a game that only sees them after 6 s refuses them. |
@@ -3167,7 +3186,13 @@ Each part can also be run alone:
   hangar, Zhao says so); and `Comms, tell the wingman to mine`, with no one to pass it to. Every
   answer must be on the right officer's card, with her name, said in her voice (a stock clip or
   the live voice), and not a notice as well; once more with the officers as text only, a notice
-  instead. Pictures of the cards are taken as `bridge_*.png`. It takes about five minutes.
+  instead. Then a practice raider is locked for `attack my target` (typed, and spoken through
+  the voice input's routing) and `salvage my target` (alive: "isn't a wreck yet"; destroyed: its
+  wreck), first in single player and then, given `-bridgecoop <address:port>` (as the `bridge`
+  stage does, with a co-op server and `bot.py` waiting in the Nine Hells), joined to the server
+  with the AI wingman in another system: each answer and who gave it is logged, and the crew
+  must take them. Pictures of the cards are taken as `bridge_*.png`. It takes about seven
+  minutes.
   Add `-fleettest` (or `?fleettest` on the web) to test the fleet: a Halberd and a Rapier berthed
   at the Kestrel Deep Yard; there the Halberd joins the fleet crewed and the Rapier is towed (the
   leader at half speed, its warps twice as long); the fleet mode's menu lists them; the Halberd

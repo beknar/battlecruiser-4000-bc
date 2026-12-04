@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -221,6 +222,59 @@ namespace CarrierGame.Tests
                 }
                 else Assert.That(BridgeReplies.Common.Contains(key) || BridgeReplies.Keys.Values.Any(k => k.Contains(key)), Is.True, $"'{key}'");
             }
+        }
+
+        [Test]
+        public void SalvageMyTargetIsTheLockOrTheWreckChosen()
+        {
+            // the lock (or the wreck chosen): "my target", "my lock", "it", "that", "the target"
+            foreach (var said in new[] { "salvage my target", "Ops, salvage my target", "salvage it", "Ops, salvage that", "salvage the target",
+                                         "salvage my lock", "strip it", "Volkova, salvage that one" })
+            {
+                var o = OnlyOrder(said, true);
+                Assert.That(o.kind, Is.EqualTo("salvage"), said);
+                Assert.That(o.arg, Is.EqualTo(CoopBot.SalvageLocked), said);
+                Assert.That(o.station, Is.EqualTo(Station.Ops), said);
+            }
+            // a wreck by name, and the nearest
+            Assert.That(OnlyOrder("salvage the wreck of the Fang Hunter", true).arg, Is.EqualTo("Fang Hunter"));
+            Assert.That(OnlyOrder("Ops, salvage the wreck of Pirate Cruiser").arg, Is.EqualTo("Pirate Cruiser"));
+            Assert.That(OnlyOrder("salvage", true).arg, Is.EqualTo(""));
+            Assert.That(OnlyOrder("salvage the wrecks", true).arg, Is.EqualTo(""));
+            Assert.That(OnlyOrder("salvage that wreck", true).arg, Is.EqualTo(""), "that wreck: the nearest, not the lock");
+            // and "attack my target" is the lock's attack
+            Assert.That(OnlyOrder("attack my target", true).kind, Is.EqualTo("attack"));
+            Assert.That(OnlyOrder("attack my target", true).arg, Is.EqualTo(""));
+            // in the help, so the voice grammar has them
+            Assert.That(BridgeOrders.Help.Select(h => h.say), Has.Member("attack my target").And.Member("salvage my target").And.Member("salvage it"));
+        }
+
+        static CoopPlayer Player(int id, string name, string level, bool bot = false) =>
+            new CoopPlayer { id = id, name = name, level = level, client = bot ? CoopBot.ClientName : "game", ai = bot };
+
+        [Test]
+        public void InCoopAnOrderToNobodyIsTheCrewsWithNoWingmanHere()
+        {
+            var me = Player(1, "Tester", "StarSystem");
+            // the wingman in another system (it can't see the ship): the crew's
+            var away = new List<CoopPlayer> { me, Player(2, "Wingman", "NineHells", true) };
+            Assert.That(BridgeCrew.UnaddressedIsCrews("attack my target", away, 1, "StarSystem"), Is.True);
+            Assert.That(BridgeCrew.UnaddressedIsCrews("salvage my target", away, 1, "StarSystem"), Is.True);
+            // no wingman at all, another player here: the crew's
+            var people = new List<CoopPlayer> { me, Player(3, "Ann", "StarSystem") };
+            Assert.That(BridgeCrew.UnaddressedIsCrews("attack my target", people, 1, "StarSystem"), Is.True);
+            // ... but not a line to someone by name
+            Assert.That(BridgeCrew.UnaddressedIsCrews("Ann, attack my target", people, 1, "StarSystem"), Is.False);
+            Assert.That(BridgeCrew.UnaddressedIsCrews("Wingman, attack my target", away, 1, "StarSystem"), Is.False);
+            Assert.That(BridgeCrew.UnaddressedIsCrews("everyone, attack my target", people, 1, "StarSystem"), Is.False);
+            // the wingman here: the wingman's, as before
+            var here = new List<CoopPlayer> { me, Player(2, "Wingman", "StarSystem", true) };
+            Assert.That(BridgeCrew.UnaddressedIsCrews("attack my target", here, 1, "StarSystem"), Is.False);
+            // (an old bot that the server doesn't mark as AI, by its client name)
+            var old = new List<CoopPlayer> { me, new CoopPlayer { id = 4, name = "Bot", level = "StarSystem", client = "bot" } };
+            Assert.That(BridgeCrew.UnaddressedIsCrews("attack my target", old, 1, "StarSystem"), Is.False);
+            Assert.That(BridgeCrew.ToSomeone("Helm, dock", new[] { "Ann" }), Is.False);
+            Assert.That(BridgeCrew.ToSomeone("all ships, dock", new string[0]), Is.True);
         }
 
         [Test]

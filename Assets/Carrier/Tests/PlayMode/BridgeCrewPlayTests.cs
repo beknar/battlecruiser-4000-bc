@@ -239,6 +239,62 @@ namespace CarrierGame.Tests
         }
 
         [UnityTest]
+        public IEnumerator OpsSalvagesTheWreckChosenOrTheLocksAndSaysWhyNot()
+        {
+            var hold = ship.gameObject.AddComponent<CargoHold>();
+            hold.capacity = 600f;
+            demo.ShipChanged();           // (its hold found again)
+            var beam = Make("Salvage beam").AddComponent<Salvage>();
+            beam.demo = demo;
+            // a wreck near, and a raider that waits dead when destroyed (as an installation does)
+            var near = Wreck.Make(Make("Pirate Cruiser", new Vector3(800f, 0f, 0f)).transform, "Pirate Cruiser",
+                                  new[] { ("SteelPlate", 10f) }, 30f, null, false);
+            var skink = Enemy("Vrask Skink", new Vector3(0f, 0f, 3000f));
+            var skinkHull = skink.GetComponent<Health>();
+            skinkHull.respawnDelay = 600f;
+            Targets.Reset(new[] { skink });
+            try
+            {
+                yield return null;
+                // nothing chosen, nothing locked
+                crew.Take("Ops, salvage my target");
+                Assert.That(Said(Station.Ops, "cant"), Is.True, crew.LastLine);
+                Assert.That(replies.Last().text, Does.Contain("nothing chosen to salvage"));
+                Assert.That(crew.Pilot == null || !crew.Pilot.enabled, Is.True, "nothing flown");
+                // a live ship locked: not a wreck yet
+                demo.SelectTarget(skink);
+                Assert.That(ship.target, Is.EqualTo(skink));
+                crew.Take("Ops, salvage my target");
+                Assert.That(replies.Last().station, Is.EqualTo(Station.Ops));
+                Assert.That(replies.Last().text, Does.Contain("Vrask Skink isn't a wreck yet"), crew.LastLine);
+                // destroyed: the lock's own wreck (by its Health), not the nearer one
+                var skinkWreck = Wreck.Make(skink, "Vrask Skink", new[] { ("SteelPlate", 5f) }, 30f, skinkHull, false);
+                skinkHull.Damage(1e7f);
+                yield return null;
+                Assert.That(skinkHull.Dead, Is.True);
+                Assert.That(ship.target, Is.EqualTo(skink), "still locked, dead");
+                crew.Take("Ops, salvage my target");
+                Assert.That(Said(Station.Ops, "ack_salvage"), Is.True, crew.LastLine);
+                Assert.That(replies.Last().text, Does.Contain("Vrask Skink"));
+                Assert.That(crew.Pilot.Current, Is.EqualTo(Wingman.Order.Salvage));
+                Assert.That(crew.Pilot.SalvageTarget, Is.EqualTo(skinkWreck), "the lock's wreck");
+                crew.Take("Bridge, belay that");
+                yield return null;
+                // a wreck chosen in the combat menu: that one, before the lock's
+                beam.Choose(near);
+                crew.Take("Ops, salvage it");
+                Assert.That(replies.Last().text, Does.Contain("Pirate Cruiser"), crew.LastLine);
+                Assert.That(crew.Pilot.SalvageTarget, Is.EqualTo(near), "the wreck chosen");
+                crew.Take("Bridge, belay that");
+            }
+            finally
+            {
+                foreach (var w in Wreck.All.ToList()) if (w != null) Object.Destroy(w.gameObject);
+                Wreck.All.Clear();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AReplyIsOnHerCardOrAsTextNeverBoth()
         {
             BridgeSpeech.Hook();

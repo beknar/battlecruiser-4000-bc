@@ -22,7 +22,9 @@ namespace CarrierGame.Demo
     ///             ship), missiles, maingun, gunsfree, holdfire
     ///   flight    fighters, drones, dropships, wingattack, wingescort, wingreturn
     ///   ops       scan, mine (as the wingman's: CoopBot.MineTarget reads it), laseron, laseroff,
-    ///             salvage, sell, cargo, jettison (an ore, or "" for the cheapest)
+    ///             salvage (what the wreck was, "" the nearest; CoopBot.SalvageLocked for "salvage my
+    ///             target", "salvage it": the wreck chosen, else the lock's), sell, cargo, jettison
+    ///             (an ore, or "" for the cheapest)
     ///   comms     relay (Order.who: to whom; Order.arg: the message), lastmessage, status, help
     ///   any       belay ("belay that", "cancel", "as you were"; arg "helm" for "I have the helm")
     /// The wingman's orders are read by CoopBot.ParseOrder, and taken for the crew's where they
@@ -330,6 +332,8 @@ namespace CarrierGame.Demo
         static readonly Regex UntargetRx = new Regex(@"^(?:(?:clear|drop|release|lose)\s+(?:the\s+|our\s+|my\s+)?(?:target|lock)|cancel\s+(?:the\s+)?target|untarget|stop\s+targeting|target\s+clear|no\s+target)$", Rx);
         static readonly Regex TargetRx = new Regex(@"^(?:target|lock(?:\s+on(?:to)?|\s+up|\s+onto)?|select|acquire|designate|paint)\s+(?<what>.+)$", Rx);
         static readonly Regex TargetAloneRx = new Regex(@"^(?:(?<what>next|nearest|closest|previous|new)\s+target|target)$", Rx);
+        static readonly Regex SalvageLockRx = new Regex(
+            @"^(?:start\s+|begin\s+)?(?:salvag(?:e|ing)|scaveng(?:e|ing)|strip)\s+(?:it|that|this|that\s+one|this\s+one|(?:the|our|that|my)\s+(?:target|lock)|the\s+locked\s+target)$", Rx);
         static readonly Regex AttackRx = new Regex(@"^(?:attack|engage|kill|take\s+out|destroy|go\s+after|open\s+up\s+on|fire\s+on|fire\s+at|shoot(?:\s+at)?)(?:\s+(?<what>.+))?$", Rx);
 
         static string NoThe(string x)
@@ -403,6 +407,8 @@ namespace CarrierGame.Demo
             if (ScanRx.IsMatch(w)) return Make("scan");
             if (LaserOnRx.IsMatch(w)) return Make("laseron");
             if (LaserOffRx.IsMatch(w)) return Make("laseroff");
+            // ("salvage my target", "salvage it": the wreck chosen, or the lock's: BridgeCrew)
+            if (SalvageLockRx.IsMatch(w)) return Make("salvage", CoopBot.SalvageLocked);
             // tactical (missiles before the hangar's launch)
             if ((m = MissilesRx.Match(w)).Success) return Make("missiles", m.Groups["what"].Success ? AttackArg(m.Groups["what"].Value) : "");
             if (MainGunRx.IsMatch(w)) return Make("maingun");
@@ -527,6 +533,7 @@ namespace CarrierGame.Demo
             new HelpItem(Station.Tactical, "target the wingman's", "target", "wingman"),
             new HelpItem(Station.Tactical, "clear the target", "target", "clear"),
             new HelpItem(Station.Tactical, "attack", "attack"),
+            new HelpItem(Station.Tactical, "attack my target", "attack"),
             new HelpItem(Station.Tactical, "attack <name>", "attack", "Fang Hunter"),
             new HelpItem(Station.Tactical, "defend <ship>", "defend", "wingman"),
             new HelpItem(Station.Tactical, "fire missiles", "missiles"),
@@ -545,6 +552,8 @@ namespace CarrierGame.Demo
             new HelpItem(Station.Ops, "mining laser on", "laseron"),
             new HelpItem(Station.Ops, "mining laser off", "laseroff"),
             new HelpItem(Station.Ops, "salvage", "salvage"),
+            new HelpItem(Station.Ops, "salvage my target", "salvage", CoopBot.SalvageLocked),
+            new HelpItem(Station.Ops, "salvage it", "salvage", CoopBot.SalvageLocked),
             new HelpItem(Station.Ops, "sell the ore", "sell"),
             new HelpItem(Station.Ops, "cargo report", "cargo"),
             new HelpItem(Station.Ops, "jettison <ore>", "jettison", "platinum"),

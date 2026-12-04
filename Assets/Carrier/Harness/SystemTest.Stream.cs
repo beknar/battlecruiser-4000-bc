@@ -48,16 +48,21 @@ namespace CarrierGame.Demo
             if (lantern == null) { Check(false, "the Lantern Arcology streams its looks"); }
             else
             {
+                // (what is always there, the moorings and their lights, stays when the looks go)
+                int always = lantern.GetComponentsInChildren<Renderer>().Length;
                 yield return WarpTo(kb, "Lantern Arcology", "st_lantern");
                 yield return new WaitForSeconds(1.5f);
                 int renderers = lantern.GetComponentsInChildren<Renderer>().Length;
                 ulong tex1 = Texture.currentTextureMemory;
-                Check(lantern.Loaded && renderers > 0, $"arriving at the Lantern Arcology, its looks are loaded ({renderers} renderers; {Memory()})");
+                Check(lantern.Loaded && renderers > always, $"arriving at the Lantern Arcology, its looks are loaded ({renderers} renderers; {Memory()})");
                 yield return LookAt(lantern.transform.position, "st_lantern_loaded", 3f, 10f);
                 yield return WarpTo(kb, "Kestrel", "st_away");
                 yield return new WaitForSeconds(7f);
                 ulong tex2 = Texture.currentTextureMemory;
-                Check(!lantern.Loaded && lantern.GetComponentsInChildren<Renderer>().Length == 0 && tex2 < tex1,
+                int left = lantern.GetComponentsInChildren<Renderer>().Length;
+                if (lantern.Loaded || left > always)
+                    Log($"   still there: loaded {lantern.Loaded}, {left} renderers ({always} always there)");
+                Check(!lantern.Loaded && left == always && tex2 < tex1,
                       $"far away, they are let go, and their textures with them ({tex1 / 1048576} -> {tex2 / 1048576} MB, {tex0 / 1048576} at the start; {Memory()})");
             }
 

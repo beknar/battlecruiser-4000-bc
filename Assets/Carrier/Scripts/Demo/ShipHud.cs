@@ -228,8 +228,10 @@ namespace CarrierGame.Demo
                 K("Wheel", "zoom the camera");
                 if (demo.Warp != null && Modes.Current != ModeOfPlay.Navigation) K("M", "system map");
                 if (PlanetLanding.Instance != null) K("K", Docking.Instance != null ? "land / take off, dock / undock" : "land / take off (in orbit)");
-                if (BridgeCrew.Aboard) K("Enter", "orders to the bridge crew (\"Bridge, help\")");
-                K("F1", "orders: every order you can give, with examples");
+                // (F1 in the Enter row's words, not a row of its own: at 1280 x 720 the box has no
+                // room for another)
+                if (BridgeCrew.Aboard) K("Enter", "orders to the bridge crew (F1: the list)");
+                else K("F1", "the ORDERS list: every order, with examples");
                 K("H", "hide help");
                 K("+ / -", "text size");
                 K("N", "sound");

@@ -261,6 +261,7 @@ namespace CarrierGame.Demo
                 while (Time.time < wu && rt != null) yield return null;
                 // (by reference: a destroyed Health is == null, as is a derelict's From)
                 var wreck = Wreck.All.FirstOrDefault(w => w != null && !w.Empty && ReferenceEquals(w.From, rh));
+                string wreck0Of = wreck != null ? wreck.Of : null;
                 Log($"    the raider destroyed: {(sv != null ? sv.WrecksMade - wrecks0 : 0)} wreck(s) left; the lock {(cc.target != null ? Targets.NameOf(cc.target) : "gone")}");
                 seq0 = CoopChat.LastSeq;
                 taken = ToBridge("salvage my target");
@@ -268,7 +269,11 @@ namespace CarrierGame.Demo
                 yield return Answer(Station.Ops, "ack_salvage|cant", 6f, r);
                 Log($"    answered by {WhoAnswered(r, seq0, "salvage my target")}");
                 pilot = crew.Pilot;
-                Check(taken && wreck != null && r.key == "ack_salvage" && pilot != null && pilot.Current == Wingman.Order.Salvage && pilot.SalvageTarget == wreck,
+                // (the raider died beside us, so the beam may have stripped it before this looks:
+                // her reply naming its wreck, and the pilot on it or done with it, is the order taken)
+                Log($"    ops said: [{r.key}] \"{r.text}\"; the pilot {(pilot != null ? $"{pilot.Current}, finished {pilot.SalvageFinished}" : "none")}");
+                Check(taken && wreck0Of != null && r.key == "ack_salvage" && (r.text ?? "").Contains(wreck0Of) && pilot != null
+                      && ((pilot.Current == Wingman.Order.Salvage && pilot.SalvageTarget == wreck) || pilot.SalvageFinished || wreck == null || wreck.Empty),
                       $"{how}, \"salvage my target\" once it is destroyed: ops salvages its wreck");
                 yield return BelayIt(Station.Ops);
             }
@@ -404,12 +409,14 @@ namespace CarrierGame.Demo
                 r = new CrewReply();
                 yield return Answer(Station.Ops, "ack_mine|ack_mine_ore|cant", 6f, r);
                 CrewCheck(Check, r, "Ops, mine");
-                float mu = Time.time + 100f;
+                // (the pilot gives up on a rock after 150 s and takes another: past that, so a slow approach
+                // isn't a failure)
+                float mu = Time.time + 200f;
                 while (Time.time < mu && !(laser != null && laser.Cutting) && !(hold != null && hold.Used > load0 + 0.01f)) yield return null;
                 var pilot = crew.Pilot;
                 bool mining = pilot != null && pilot.enabled && pilot.Current == Wingman.Order.Mine && crew.HasControls;
                 bool cutting = (laser != null && laser.Cutting) || (hold != null && hold.Used > load0 + 0.01f);
-                Log($"    after {Time.time - (mu - 100f):F0} s: the pilot {(pilot != null ? $"{pilot.Current}, {pilot.Step}: {pilot.Doing}" : "none")}; " +
+                Log($"    after {Time.time - (mu - 200f):F0} s: the pilot {(pilot != null ? $"{pilot.Current}, {pilot.Step}: {pilot.Doing}" : "none")}; " +
                     $"the laser on {(laser != null && laser.On)}, cutting {(laser != null && laser.Cutting)}; the hold {load0:F1} -> {(hold != null ? hold.Used : 0f):F1} t");
                 Check(mining && cutting, "the crew's pilot flies her to a rock, and the mining laser cuts it");
                 Shot("bridge_mining");

@@ -220,7 +220,7 @@ namespace CarrierGame.Demo
                 for (int i = 0; i < orders.Count; i++)
                 {
                     pendingAfter = orders.Count - i - 1;
-                    var r = Start(orders[i]);
+                    var r = Carry(orders[i]);
                     pendingAfter = 0;
                     if (r == Result.Failed) break;
                 }
@@ -240,7 +240,7 @@ namespace CarrierGame.Demo
             {
                 var o = pending[0];
                 pending.RemoveAt(0);
-                if (Start(o) == Result.Failed) { pending.Clear(); return; }
+                if (Carry(o) == Result.Failed) { pending.Clear(); return; }
             }
         }
 
@@ -393,7 +393,9 @@ namespace CarrierGame.Demo
         static bool Dead(Transform t) => t == null || !t.gameObject.activeInHierarchy || (t.TryGetComponent(out Health h) && h.Dead);
         static string Name(Transform t) => Wingman.NameOf(t);
 
-        Result Start(BridgeOrders.Order o)
+        // (not "Start": Unity takes a method of that name for the MonoBehaviour message, and logs a
+        // script error for its parameter)
+        Result Carry(BridgeOrders.Order o)
         {
             var cc = Ship;
             if (cc == null) return Result.Failed;

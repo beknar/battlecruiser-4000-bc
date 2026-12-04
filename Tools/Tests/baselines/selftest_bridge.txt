@@ -4,79 +4,119 @@
    2.0s  ok: the bridge crew is aboard in single player, with the officers' cards on the HUD and the speech queue
    2.0s  ok: with the officers shown, an answer goes on her card (BridgeSpeech.OnCard)
    2.0s    the crew: Lieutenant Sofia Reyes (Helm, 14 of 14 pictures), Lieutenant Commander Zara Haddad (Tactical, 14 of 14 pictures), Lieutenant Mei Zhao (Flight, 14 of 14 pictures), Lieutenant Nadia Volkova (Ops, 14 of 14 pictures), Ensign Leilani Kahale (Comms, 14 of 14 pictures)
-   2.1s  ok: Enter opens the comms line in single player, for the crew's orders, and Esc closes it
-   2.1s  ok: Lantern Arcology is on the charts, and the ship can dock
-   2.1s    to the bridge: "Helm, warp to Lantern Arcology, then dock"
-   2.1s  ok: the order is on the comms line, marked as to the bridge (and not sent)
-   3.3s      HELM (Reyes) [ack_goto]: "Course laid in for Lantern Arcology. Warp drive spooling." (the live voice)
-   3.3s  ok: Helm, warp to Lantern Arcology, then dock: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
-   3.3s      the console: 'HELM: <color=#bfe6ff>in warp</color>'
-   3.3s  ok: the helm lays in the course and has the controls, the console saying what she is doing
-  23.0s      5.3 km from Lantern Arcology, 1 warp(s), the drive Ready
-  23.0s  ok: she warps there, and says she has arrived once out of the warp
-  23.0s      HELM (Reyes) [done_goto]: "We've arrived at Lantern Arcology." (the live voice)
-  23.0s  ok: the arrival: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
-  26.0s      HELM (Reyes) [ack_dock]: "Taking us in to dock at Lantern Arcology." (the live voice)
-  26.0s  ok: then the docking: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
-  91.4s      docked at Lantern Arcology: True
-  91.4s  ok: she docks at Lantern Arcology, and says so
-  91.4s      HELM (Reyes) [done_dock]: "Docked at Lantern Arcology." (the live voice)
-  91.4s  ok: docked: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
-  91.4s    to the bridge: "Helm, undock"
-  93.2s      HELM (Reyes) [ack_undock]: "Aye. Casting off from Lantern Arcology." (the live voice)
-  93.2s  ok: Helm, undock: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
-  96.8s  ok: she undocks, and says so once clear
-  96.8s      HELM (Reyes) [done_undock]: "We're clear of Lantern Arcology." (the live voice)
-  96.8s  ok: undocked: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
-  96.8s    to the bridge: "Helm, warp to Inner Belt"
-  99.6s      HELM (Reyes) [ack_goto]: "Aye. Laying in a course for Inner Belt." (her stock clip)
-  99.6s  ok: Helm, warp to Inner Belt: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
- 117.7s      7.2 km from the Inner Belt, 1 warp(s)
- 117.7s  ok: she warps to the Inner Belt, and says she has arrived
- 117.7s      HELM (Reyes) [done_goto]: "Arrived. Inner Belt is off the bow." (her stock clip)
- 117.7s  ok: at the Inner Belt: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
- 118.7s    to the bridge: "Ops, mineral scan"
- 122.0s  ok: Ops, mineral scan: the sensor sweeps
- 122.0s      OPS (Volkova) [done_scan]: "Scan running. Stand by for the readings." (her stock clip)
- 122.0s  ok: Ops, mineral scan: Nadia Volkova (OPS) answers on her card, with her name, in her voice, and not as a notice too
- 122.0s      110 finds
- 122.0s    to the bridge: "Ops, mine"
- 124.6s      OPS (Volkova) [ack_mine]: "Proceeding to mine the nearest asteroid field. The ore is sold when the hold is full." (her stock clip)
- 124.6s  ok: Ops, mine: Nadia Volkova (OPS) answers on her card, with her name, in her voice, and not as a notice too
- 196.7s      after 72 s: the pilot Mine, Cut: mining M-type asteroid (metallic): hold 0 of 600 t; the laser on True, cutting True; the hold 0.0 -> 0.0 t
- 196.7s  ok: the crew's pilot flies her to a rock, and the mining laser cuts it
- 196.7s    to the bridge: "Bridge, belay that"
- 197.8s  ok: Bridge, belay that: ops, the station at work, stands down; the pilot off, the laser off, the controls let go of
- 197.8s      OPS (Volkova) [belay]: "Halting all operations." (her stock clip)
- 197.8s  ok: Bridge, belay that: Nadia Volkova (OPS) answers on her card, with her name, in her voice, and not as a notice too
- 197.8s    to the bridge: "Tactical, target the nearest"
- 200.9s  ok: Tactical, target the nearest: the practice raider (Practice raider)
- 200.9s      TACTICAL (Haddad) [done_target]: "Practice raider. Locked on." (the live voice)
- 200.9s  ok: Tactical, target the nearest: Zara Haddad (TACTICAL) answers on her card, with her name, in her voice, and not as a notice too
- 200.9s    to the bridge: "Helm, fire missiles"
- 202.2s  ok: Helm, fire missiles: tactical has it, and says why not (the ship carries none)
- 202.2s      TACTICAL (Haddad) [cant]: "Tactical has it. Negative: we've no missiles, guns only." (the live voice)
- 202.2s  ok: Helm, fire missiles: Zara Haddad (TACTICAL) answers on her card, with her name, in her voice, and not as a notice too
- 202.2s    to the bridge: "Tactical, attack"
- 206.7s      TACTICAL (Haddad) [ack_attack]: "Attacking. Practice raider." (the live voice)
- 206.7s  ok: Tactical, attack: Zara Haddad (TACTICAL) answers on her card, with her name, in her voice, and not as a notice too
- 206.7s      after 0 s: 9 shots fired, 810 damage to it; the pilot Attack: main gun on Practice raider
- 206.7s  ok: the crew's pilot attacks it, the guns firing on it
- 210.6s  ok: the player steering takes the controls back: "You have the helm."
- 210.6s      HELM (Reyes) [helm_back]: "Helm is yours." (her stock clip)
- 210.6s  ok: steering: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
- 210.6s    (the Frigate has no hangar: Zhao says so, and the launch and the recall are left out)
- 210.6s    to the bridge: "Flight, launch fighters"
- 212.9s  ok: Flight, launch fighters: no hangar aboard, and flight says so
- 212.9s      FLIGHT (Zhao) [cant]: "Can't, we've no hangar: no fighters, drones or dropships." (the live voice)
- 212.9s  ok: Flight, launch fighters: Mei Zhao (FLIGHT) answers on her card, with her name, in her voice, and not as a notice too
- 212.9s    to the bridge: "Comms, tell the wingman to mine"
- 217.0s  ok: Comms, tell the wingman to mine: in single player there's no one to pass it to, and nothing is sent
- 217.0s      COMMS (Kahale) [nobody]: "Nobody's on the channel to hear it." (her stock clip)
- 217.0s  ok: Comms, tell the wingman: Leilani Kahale (COMMS) answers on her card, with her name, in her voice, and not as a notice too
- 217.0s    to the bridge: "Helm, where are we?"
- 217.6s      HELM (Reyes) [done_where]: "We're near Belt Smelter, 3.7 km off." (the live voice)
- 217.6s  ok: with the officers as text only, her answer is a notice and a comms line instead of her card, and still said
- 217.6s    18 answers; 7 said from stock clips, 11 by the live voice
- 217.6s  PASS: the bridge crew (37 of 37)
- 217.6s  done
+   2.2s  ok: Enter opens the comms line in single player, for the crew's orders, and Esc closes it
+   2.2s  ok: Lantern Arcology is on the charts, and the ship can dock
+   2.2s    to the bridge: "Helm, warp to Lantern Arcology, then dock"
+   2.2s  ok: the order is on the comms line, marked as to the bridge (and not sent)
+   3.4s      HELM (Reyes) [ack_goto]: "Understood. Taking us to Lantern Arcology." (the live voice)
+   3.4s  ok: Helm, warp to Lantern Arcology, then dock: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
+   3.4s      the console: 'HELM: <color=#bfe6ff>in warp</color>'
+   3.4s  ok: the helm lays in the course and has the controls, the console saying what she is doing
+  23.2s      5.2 km from Lantern Arcology, 1 warp(s), the drive Ready
+  23.2s  ok: she warps there, and says she has arrived once out of the warp
+  23.2s      HELM (Reyes) [done_goto]: "Lantern Arcology, as ordered." (the live voice)
+  23.2s  ok: the arrival: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
+  26.1s      HELM (Reyes) [ack_dock]: "Understood. Lining up on Lantern Arcology's berth." (the live voice)
+  26.1s  ok: then the docking: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
+  90.3s      docked at Lantern Arcology: True
+  90.3s  ok: she docks at Lantern Arcology, and says so
+  90.3s      HELM (Reyes) [done_dock]: "Docked at Lantern Arcology. Moorings secure." (the live voice)
+  90.3s  ok: docked: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
+  90.3s    to the bridge: "Helm, undock"
+  93.4s      HELM (Reyes) [ack_undock]: "Releasing the moorings. Easing us out." (her stock clip)
+  93.4s  ok: Helm, undock: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
+  96.4s  ok: she undocks, and says so once clear
+  96.4s      HELM (Reyes) [done_undock]: "Clear of the berth." (her stock clip)
+  96.4s  ok: undocked: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
+  96.4s    to the bridge: "Helm, warp to Inner Belt"
+  98.0s      HELM (Reyes) [ack_goto]: "Course laid in for Inner Belt. Warp drive spooling." (her stock clip)
+  98.0s  ok: Helm, warp to Inner Belt: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
+ 117.2s      7.2 km from the Inner Belt, 1 warp(s)
+ 117.2s  ok: she warps to the Inner Belt, and says she has arrived
+ 117.2s      HELM (Reyes) [done_goto]: "We've arrived at Inner Belt." (her stock clip)
+ 117.2s  ok: at the Inner Belt: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
+ 118.2s    to the bridge: "Ops, mineral scan"
+ 120.6s  ok: Ops, mineral scan: the sensor sweeps
+ 120.6s      OPS (Volkova) [done_scan]: "Scan running. Stand by for the readings." (her stock clip)
+ 120.6s  ok: Ops, mineral scan: Nadia Volkova (OPS) answers on her card, with her name, in her voice, and not as a notice too
+ 120.6s      110 finds
+ 120.6s    to the bridge: "Ops, mine"
+ 123.2s      OPS (Volkova) [ack_mine]: "Understood: mining the nearest asteroid field, then selling the full hold." (her stock clip)
+ 123.2s  ok: Ops, mine: Nadia Volkova (OPS) answers on her card, with her name, in her voice, and not as a notice too
+ 194.7s      after 71 s: the pilot Mine, Cut: mining M-type asteroid (metallic): hold 0 of 600 t; the laser on True, cutting True; the hold 0.0 -> 0.0 t
+ 194.7s  ok: the crew's pilot flies her to a rock, and the mining laser cuts it
+ 194.7s    to the bridge: "Bridge, belay that"
+ 195.7s  ok: Bridge, belay that: ops, the station at work, stands down; the pilot off, the laser off, the controls let go of
+ 195.7s      OPS (Volkova) [belay]: "Halting all operations." (her stock clip)
+ 195.7s  ok: Bridge, belay that: Nadia Volkova (OPS) answers on her card, with her name, in her voice, and not as a notice too
+ 195.7s    to the bridge: "Tactical, target the nearest"
+ 198.8s  ok: Tactical, target the nearest: the practice raider (Practice raider)
+ 198.8s      TACTICAL (Haddad) [done_target]: "Locked. Practice raider." (the live voice)
+ 198.8s  ok: Tactical, target the nearest: Zara Haddad (TACTICAL) answers on her card, with her name, in her voice, and not as a notice too
+ 198.8s    to the bridge: "Helm, fire missiles"
+ 200.0s  ok: Helm, fire missiles: tactical has it, and says why not (the ship carries none)
+ 200.0s      TACTICAL (Haddad) [cant]: "Weapons. Taking that. Negative: we've no missiles, guns only." (the live voice)
+ 200.0s  ok: Helm, fire missiles: Zara Haddad (TACTICAL) answers on her card, with her name, in her voice, and not as a notice too
+ 200.0s    to the bridge: "Tactical, attack"
+ 205.0s      TACTICAL (Haddad) [ack_attack]: "Weapons hot. Going after Practice raider." (the live voice)
+ 205.0s  ok: Tactical, attack: Zara Haddad (TACTICAL) answers on her card, with her name, in her voice, and not as a notice too
+ 205.0s      after 0 s: 10 shots fired, 900 damage to it; the pilot Attack: main gun on Practice raider
+ 205.0s  ok: the crew's pilot attacks it, the guns firing on it
+ 209.8s  ok: the player steering takes the controls back: "You have the helm."
+ 209.8s      HELM (Reyes) [helm_back]: "You have the helm." (her stock clip)
+ 209.8s  ok: steering: Sofia Reyes (HELM) answers on her card, with her name, in her voice, and not as a notice too
+ 209.8s    (the Frigate has no hangar: Zhao says so, and the launch and the recall are left out)
+ 209.8s    to the bridge: "Flight, launch fighters"
+ 212.0s  ok: Flight, launch fighters: no hangar aboard, and flight says so
+ 212.0s      FLIGHT (Zhao) [cant]: "Can't, we've no hangar: no fighters, drones or dropships." (the live voice)
+ 212.0s  ok: Flight, launch fighters: Mei Zhao (FLIGHT) answers on her card, with her name, in her voice, and not as a notice too
+ 212.0s    to the bridge: "Comms, tell the wingman to mine"
+ 216.0s  ok: Comms, tell the wingman to mine: in single player there's no one to pass it to, and nothing is sent
+ 216.0s      COMMS (Kahale) [nobody]: "Nobody's on the channel to hear it." (her stock clip)
+ 216.0s  ok: Comms, tell the wingman: Leilani Kahale (COMMS) answers on her card, with her name, in her voice, and not as a notice too
+ 216.0s    to the bridge: "Helm, where are we?"
+ 216.6s      HELM (Reyes) [done_where]: "Our position: near Belt Smelter, 3.7 km off." (the live voice)
+ 216.6s  ok: with the officers as text only, her answer is a notice and a comms line instead of her card, and still said
+ 216.6s    ---- your target (single player)
+ 216.6s    to the bridge: "attack my target"
+ 221.2s      answered by the crew, "TACTICAL (Haddad): Attacking. Practice raider."; nothing sent on comms
+ 221.2s  ok: single player, typed "attack my target": the crew takes it, and tactical attacks the lock
+ 221.2s    to the bridge: "Bridge, belay that"
+ 223.6s    heard: "attack my target"
+ 225.6s      answered by the crew, "TACTICAL (Haddad): Engaging Practice raider."; nothing sent on comms; to the bridge: 'attack my target'
+ 225.6s  ok: single player, spoken "attack my target": the crew hears it, and tactical attacks the lock
+ 225.6s    to the bridge: "Bridge, belay that"
+ 227.8s    to the bridge: "salvage my target"
+ 229.4s      answered by the crew, "OPS (Volkova): Not possible: Practice raider isn't a wreck yet."; nothing sent on comms
+ 229.4s  ok: single player, "salvage my target" with the lock alive: ops says it isn't a wreck yet
+ 229.4s      the raider destroyed: 1 wreck(s) left; the lock gone
+ 229.4s    to the bridge: "salvage my target"
+ 232.9s      answered by the crew, "OPS (Volkova): Salvage concluded: nothing left to salvage; 13 t taken."; nothing sent on comms
+ 232.9s      ops said: [ack_salvage] "Proceeding to the wreck of Practice raider."; the pilot Hold, finished True
+ 232.9s  ok: single player, "salvage my target" once it is destroyed: ops salvages its wreck
+ 232.9s    to the bridge: "Bridge, belay that"
+ 238.9s      no answer from OPS (belay) in 6 s; heard: HELM belay: Understood. Standing down.
+ 239.5s    co-op: connected (connected to ws://127.0.0.1:7794/coop); the roster: Bot (bot) in NineHells, Tester (WindowsPlayer) in StarSystem
+ 239.5s  ok: co-op, with the AI wingman in another system: an order to nobody in particular is the crew's (UnaddressedIsCrews)
+ 239.5s    ---- your target (co-op)
+ 239.6s    to the bridge: "attack my target"
+ 244.5s      answered by the crew, "TACTICAL (Haddad): Weapons hot. Going after Practice raider."; nothing sent on comms
+ 244.5s  ok: co-op, typed "attack my target": the crew takes it, and tactical attacks the lock
+ 244.5s    to the bridge: "Bridge, belay that"
+ 247.8s    heard: "attack my target"
+ 249.3s      answered by the crew, "TACTICAL (Haddad): Attacking. Practice raider."; nothing sent on comms; to the bridge: 'attack my target'
+ 249.3s  ok: co-op, spoken "attack my target": the crew hears it, and tactical attacks the lock
+ 249.3s    to the bridge: "Bridge, belay that"
+ 251.7s    to the bridge: "salvage my target"
+ 254.1s      answered by the crew, "OPS (Volkova): Unable to comply: Practice raider isn't a wreck yet."; nothing sent on comms
+ 254.1s  ok: co-op, "salvage my target" with the lock alive: ops says it isn't a wreck yet
+ 254.1s      the raider destroyed: 1 wreck(s) left; the lock gone
+ 254.1s    to the bridge: "salvage my target"
+ 258.1s      answered by the crew, "OPS (Volkova): Salvage complete: nothing left to salvage; 43 t taken."; nothing sent on comms
+ 258.1s      ops said: [ack_salvage] "Understood: the wreck of Practice raider first, then any others near it."; the pilot Hold, finished True
+ 258.1s  ok: co-op, "salvage my target" once it is destroyed: ops salvages its wreck
+ 258.1s    to the bridge: "Bridge, belay that"
+ 264.1s      no answer from OPS (belay) in 6 s; heard: HELM belay: Aye. Belaying that.
+ 264.1s    34 answers; 14 said from stock clips, 19 by the live voice
+ 264.1s  PASS: the bridge crew (46 of 46)
+ 264.1s  done

@@ -975,8 +975,24 @@ system to travel around.
     Choose with a click, Tab or the arrows. WARP warps to a moon or a point of interest. On a
     point of interest at the place the ship is at, the button reads FLY TO, and flies there in
     real time as navigation mode's menu does; the ship stays in navigation mode, even when the
-    map was opened from another mode. BACK, Esc or L (B or Y on the pad) goes back to the system
-    map. (Outside the map, L is still level-off.)
+    map was opened from another mode. WARP is beside it, to jump there instead (Shift+Enter, X
+    on the pad). BACK, Esc or L (B or Y on the pad) goes back to the system map. (Outside the
+    map, L is still level-off.)
+  - **Zooming the local map.** It zooms and moves with the system map's controls: the wheel
+    about the pointer, + and −, a drag, Shift and the arrows, the triggers and the right stick.
+    Its view is its own, kept relative to the planet, so zoomed in it still goes round with it.
+    It goes from the whole moon system in to about 200 km across, so a station in low orbit, a
+    wreck and the surface sites come apart. The title shows the zoom; Home fits it again. It
+    opens fitted each time.
+  - **Warping to a waypoint.** On the local map, a click on empty space (not on a point) puts a
+    waypoint there, level with the planet: beside a station, short of a moon, near a wreck. WARP
+    (Enter, or a second click on it) warps there, and the ship drops out right at it. It's a spot
+    in the planet's frame, so it goes round with the planet; it isn't a place, so it isn't on
+    the place lists or the voice commands. One inside a planet or moon, or too near its surface,
+    is moved straight out to a safe height (12 km over it, or 5% of its radius for a big one),
+    and the panel says so. Within 1.5 km of the
+    ship it's "already there". A click on a point, or Esc, takes it away, and so does leaving
+    the local map. The pad can't put one (there's no pointer).
   - **Your side's ships.** The other players' ships (cyan), the AI wingmen (orange) and the
     fleet's ships (green) are on it too, each with its heading and name. Click another player or
     a wingman (its arrow or its name: in formation the arrow is under the frigate's own), then
@@ -2052,7 +2068,9 @@ menu (only the pause menu stops it).
 | Cruise on/off | O | X |
 | On the map: choose a place / warp / close | Click, arrows or Tab / WARP, double-click or Enter / M or Esc | Left stick, D-pad or LB/RB / A / B |
 | On the map: move / zoom / the whole system | Drag, or Shift + arrows or WASD / wheel or + − / Home | Right stick / LT, RT / |
-| On the map: the local map (a planet, its moons and their points of interest) / back / fly to a point of interest here | L or LOCAL MAP / L, Esc or BACK / FLY TO or Enter | Y / Y or B / A |
+| On the map: the local map (a planet, its moons and their points of interest) / back / fly to a point of interest here / warp there instead | L or LOCAL MAP / L, Esc or BACK / FLY TO or Enter / WARP or Shift+Enter | Y / Y or B / A / X |
+| On the local map: move / zoom / fit it again | Drag, or Shift + arrows or WASD / wheel or + − / Home | Right stick / LT, RT / |
+| On the local map: a waypoint / warp to it / take it away | Click empty space / WARP, Enter or click it again / Esc or click a point | |
 | On the map: a mini-warp to another player or a wingman | Click their ship, then WARP (or double-click it) | |
 
 **Services mode (4)**
@@ -3165,7 +3183,11 @@ Each part can also be run alone:
   places and which are points of interest at them; the map stepping through places only; the
   local map at Thalassa (its moons and points of interest, the high orbit off the disc, Esc back
   to the system map), a warp from it to Selene's high orbit, and FLY TO from there to a point of
-  interest at Selene, the trip still going after the map (opened from combat mode) has closed; at
+  interest at Selene, the trip still going after the map (opened from combat mode) has closed,
+  with WARP offered beside FLY TO; the local map zoomed in to about 200 km across about the
+  pointer, and Home fitting it again; a warp to each point on it dropping out clear of the planet
+  and moons; a
+  waypoint off Selene, a plain transform, warped to and dropped out within 1.5 km of; at
   Thalassa, the menu listing its points of interest; auto-travel to the Highport to dock, flown
   with no warp; auto-travel to the launch loop to land, flown and then taken down by the
   auto-lander; a course set (C) marked but not flown; and X stopping a trip.

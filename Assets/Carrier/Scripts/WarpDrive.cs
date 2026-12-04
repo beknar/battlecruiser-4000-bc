@@ -54,10 +54,14 @@ namespace CarrierGame
         /// <summary>A ship the warp is to (an ally: the map, an AI wingman going after its
         /// leader), or null. It drops out close by, astern and to one side of it.</summary>
         public Transform DestinationShip { get; private set; }
+        /// <summary>A spot the warp is to (a waypoint on the local map), or null. It drops out
+        /// right there.</summary>
+        public Transform DestinationSpot => spot;
         /// <summary>What the warp is to, by name.</summary>
         public string DestinationName => Destination != null ? Destination.displayName : shipName ?? "";
         string shipName;
         bool toShip;
+        Transform spot;
         public float StateTime => Time.time - stateStart;
         /// <summary>Length of the trip under way (s).</summary>
         public float TravelTime { get; private set; }
@@ -119,6 +123,9 @@ namespace CarrierGame
         /// <summary>Trip time to a ship from where this one is now (s).</summary>
         public float TravelTimeTo(Transform ship) => ship == null ? 0f : TravelTimeFor(Vector3.Distance(transform.position, NearShip(ship)));
 
+        /// <summary>Trip time to a spot (a waypoint) from where the ship is now (s).</summary>
+        public float TravelTimeTo(Vector3 point) => TravelTimeFor(Vector3.Distance(transform.position, point));
+
         /// <summary>A mini-warp to another ship needs it at least this far off (m).</summary>
         public const float AllyMinDistance = 3000f;
 
@@ -133,6 +140,7 @@ namespace CarrierGame
             if (Vector3.Distance(from, to) < AllyMinDistance) { why = $"already with {name}"; LastMessage = "Already with " + name; return false; }
             Destination = null;
             DestinationShip = target;
+            spot = null;
             shipName = name;
             toShip = true;
             travelDir = (to - from).normalized;
@@ -146,9 +154,41 @@ namespace CarrierGame
             return true;
         }
 
-        /// <summary>Where the destination is now (a ship gone: where the trip was going).</summary>
+        /// <summary>A warp to a spot needs it at least this far off (m), as a warp to a place
+        /// does; and it drops out well within this of it.</summary>
+        public const float SpotMinDistance = 1500f;
+
+        /// <summary>A mini-warp to a spot that isn't a place (a waypoint the player put on the
+        /// local map): it drops out right at it, and follows it as it goes round with its planet
+        /// (`target` is a plain transform in the planet's frame). Returns false (and says why) if
+        /// it can't go.</summary>
+        public bool EngageAt(Transform target, string name, out string why)
+        {
+            if (target == null) { why = "nowhere to warp to"; return false; }
+            if (!CanWarp(out why)) { LastMessage = "Can't warp: " + why; return false; }
+            from = transform.position;
+            to = target.position;
+            if (Vector3.Distance(from, to) < SpotMinDistance) { why = "already there"; LastMessage = "Already at the " + name.ToLowerInvariant(); return false; }
+            Destination = null;
+            DestinationShip = null;
+            spot = target;
+            shipName = name;
+            toShip = false;
+            travelDir = (to - from).normalized;
+            TravelTime = TravelTimeFor(Vector3.Distance(from, to));
+            LastDistance = Vector3.Distance(from, to);
+            Enter(State.Charging);
+            chargeHitTime = LastHitTime;
+            ship.externalMotion = true;
+            fx.StartCharge(ChargeTime);
+            LastMessage = $"Warp drive charging: {name}";
+            return true;
+        }
+
+        /// <summary>Where the destination is now (a ship or a spot gone: where the trip was going).</summary>
         Vector3 DestinationPosition => Destination != null ? Destination.Position
-                                     : DestinationShip != null ? DestinationShip.position : to - toOffset;
+                                     : DestinationShip != null ? DestinationShip.position
+                                     : spot != null ? spot.position : to - toOffset;
 
         public float DistanceTo(WarpPoint p) => p == null ? 0f : Vector3.Distance(transform.position, p.ArrivalPoint(transform.position));
 
@@ -195,6 +235,7 @@ namespace CarrierGame
             if (Vector3.Distance(from, to) < 1500f) { why = "already there"; LastMessage = "Already at " + p.displayName; return false; }
             Destination = p;
             DestinationShip = null;
+            spot = null;
             shipName = null;
             toShip = false;
             travelDir = (to - from).normalized;
@@ -247,7 +288,7 @@ namespace CarrierGame
                 case State.Warping:
                 {
                     // (the destination moves on its orbit, or the ship flies on, during the trip)
-                    if (Destination != null || DestinationShip != null) to = DestinationPosition + toOffset;
+                    if (Destination != null || DestinationShip != null || spot != null) to =DestinationPosition + toOffset;
                     float u = Mathf.Clamp01(StateTime / Mathf.Max(0.1f, TravelTime));
                     float s = Ease(u);
                     transform.position = PathAt(s);
@@ -327,7 +368,8 @@ namespace CarrierGame
             Warps++;
             Enter(State.Warping);
             from = transform.position;
-            to = Destination != null ? Destination.ArrivalPoint(from) : DestinationShip != null ? NearShip(DestinationShip) : to;
+            to = Destination != null ? Destination.ArrivalPoint(from) : DestinationShip != null ? NearShip(DestinationShip)
+               : spot != null ? spot.position : to;
             // the destination moves along its orbit during the trip: the arrival point goes with it
             toOffset = to - DestinationPosition;
             via = Detour(from, to);

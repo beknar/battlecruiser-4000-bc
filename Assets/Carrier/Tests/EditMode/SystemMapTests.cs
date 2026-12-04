@@ -44,14 +44,17 @@ namespace CarrierGame.Tests
         }
 
         /// <summary>A system laid out as the Kestrel system is: a planet 4 million km out, its moons
-        /// 1,500 and 2,200 km from it (so at the whole system's view, a fraction of a pixel).</summary>
-        void MakeSystem()
+        /// 1,500 and 2,200 km from it (so at the whole system's view, a fraction of a pixel).
+        /// `planetAtOrigin`: all of it moved so the planet is at the world's origin, as it is with
+        /// the ship there (the origin goes with the ship), where a float is exact to the metre.</summary>
+        void MakeSystem(bool planetAtOrigin = false)
         {
-            star = Point("Test Star", WarpPoint.Kind.Star, Vector3.zero, 0f);
-            planet = Point("Testa", WarpPoint.Kind.Planet, new Vector3(4.0e9f, 0f, 0f), 320000f);
+            Vector3 o = planetAtOrigin ? new Vector3(-4.0e9f, 0f, 0f) : Vector3.zero;
+            star = Point("Test Star", WarpPoint.Kind.Star, o, 0f);
+            planet = Point("Testa", WarpPoint.Kind.Planet, o + new Vector3(4.0e9f, 0f, 0f), 320000f);
             moon = Point("Testa Minor", WarpPoint.Kind.Moon, planet.Position + new Vector3(1.5e6f, 0f, 0f), 70000f, planet);
             outerMoon = Point("Testa Major", WarpPoint.Kind.Moon, planet.Position + new Vector3(0f, 0f, -2.2e6f), 45000f, planet);
-            other = Point("Othera", WarpPoint.Kind.Planet, new Vector3(0f, 0f, 2.0e9f), 240000f);
+            other = Point("Othera", WarpPoint.Kind.Planet, o + new Vector3(0f, 0f, 2.0e9f), 240000f);
             var go = new GameObject("Test map");
             made.Add(go);
             map = go.AddComponent<SystemMap>();
@@ -185,6 +188,174 @@ namespace CarrierGame.Tests
                 Assert.That(map.Local, Is.False);
                 Assert.That(map.LocalPoints, Is.Empty);
                 Assert.That(map.Selected, Is.SameAs(moon), "back on the system map, a point of interest gives way to its place");
+            }
+            finally
+            {
+                InputFocus.Release(InputFocus.Panel.SystemMap);
+            }
+        }
+
+        /// <summary>The local map of the test planet, opened (the map's focus taken: released by
+        /// the caller).</summary>
+        void OpenLocalMap()
+        {
+            Assert.That(InputFocus.Take(InputFocus.Panel.SystemMap), Is.True);
+            map.Select(planet);
+            Assert.That(map.OpenLocal(), Is.True);
+        }
+
+        /// <summary>How much the map's square shows across (m).</summary>
+        float Across()
+        {
+            var r = map.MapRect;
+            return map.FromScreen(new Vector2(r.xMax, r.center.y)).x - map.FromScreen(new Vector2(r.xMin, r.center.y)).x;
+        }
+
+        [Test]
+        public void TheLocalMapZoomsAboutThePointerWithinItsLimits()
+        {
+            MakeSystem(planetAtOrigin: true);
+            OpenLocalMap();
+            try
+            {
+                Assert.That(map.Zoom, Is.EqualTo(1f), "it opens fitted");
+                float fitted = Across();
+                Assert.That(fitted, Is.GreaterThan(2.2e6f * 2f), "fitted, the whole moon system is in");
+                Vector2 at = map.ScreenPosOf(moon);
+                map.ZoomAt(at, 3f);
+                Assert.That(map.Zoom, Is.EqualTo(3f).Within(1e-3f));
+                Assert.That(Vector2.Distance(map.ScreenPosOf(moon), at), Is.LessThan(1f), "the moon stays under the pointer");
+                map.ZoomAt(at, 1e6f);
+                Assert.That(map.Zoom, Is.EqualTo(map.MaxZoom).Within(1e-3f), "zoomed all the way in");
+                Assert.That(Across(), Is.EqualTo(SystemMap.LocalAcrossM).Within(SystemMap.LocalAcrossM * 0.02f), "all the way in, about 200 km across");
+                Assert.That(Vector2.Distance(map.ScreenPosOf(moon), at), Is.LessThan(1f), "and the moon still under the pointer");
+                map.ZoomAt(at, 1e-6f);
+                Assert.That(map.Zoom, Is.EqualTo(1f), "no further out than the whole moon system");
+                Assert.That(Across(), Is.EqualTo(fitted).Within(fitted * 1e-3f));
+
+                // the view is the planet's: it goes round with it
+                map.ZoomAt(at, 4f);
+                Vector2 before = map.ScreenPosOf(moon);
+                var shift = new Vector3(3.0e5f, 0f, -2.0e5f);
+                planet.transform.position += shift;
+                moon.transform.position += shift;
+                map.Layout();
+                Assert.That(Vector2.Distance(map.ScreenPosOf(moon), before), Is.LessThan(1f), "zoomed in, the view goes round with the planet");
+                map.Pan(new Vector2(100f, 0f));
+                Assert.That(map.ScreenPosOf(moon).x - before.x, Is.EqualTo(100f).Within(0.5f), "a drag moves it");
+                map.Pan(new Vector2(1e9f, 0f));
+                Vector2 middle = map.FromScreen(map.MapRect.center);
+                float fromPlanet = Vector2.Distance(middle, new Vector2(planet.Position.x, planet.Position.z));
+                // (the outer moon's 2,200 km, and a little; fitted it shows 10% more, and the view
+                // goes a little past that)
+                Assert.That(fromPlanet, Is.LessThan(2.7e6f), "a drag can't take it off into nowhere");
+                map.FitLocal();
+                map.Layout();
+                Assert.That(map.Zoom, Is.EqualTo(1f), "Home fits it again");
+                Assert.That(Vector2.Distance(map.ScreenPosOf(planet), map.MapRect.center), Is.LessThan(1f), "on the planet");
+
+                map.ZoomAt(at, 5f);
+                map.CloseLocal();
+                Assert.That(map.Zoom, Is.EqualTo(1f), "the system map's zoom is its own");
+                Assert.That(map.OpenLocal(), Is.True);
+                Assert.That(map.Zoom, Is.EqualTo(1f), "and the local map opens fitted again");
+            }
+            finally
+            {
+                InputFocus.Release(InputFocus.Panel.SystemMap);
+            }
+        }
+
+        [Test]
+        public void AClickOnEmptySpaceOnTheLocalMapPutsAWaypointThere()
+        {
+            MakeSystem(planetAtOrigin: true);
+            OpenLocalMap();
+            try
+            {
+                // (between the planet and the outer moon, clear of everything drawn)
+                Vector3 spot = planet.Position + new Vector3(-0.9e6f, 0f, -0.7e6f);
+                Vector2 gui = map.ScreenPosOf(spot);
+                Assert.That(map.PointAt(gui), Is.Null, "nothing drawn there");
+                map.Click(gui);
+                var wp = map.Waypoint;
+                Assert.That(wp, Is.Not.Null, "a click on empty space puts a waypoint");
+                Assert.That(Vector3.Distance(wp.position, spot), Is.LessThan(100f), $"where it was clicked ({wp.position} for {spot})");
+                Assert.That(wp.position.y, Is.EqualTo(planet.Position.y).Within(1f), "level with the planet");
+                Assert.That(map.WaypointMovedOut, Is.Null);
+                Assert.That(wp.parent, Is.SameAs(planet.transform), "in the planet's frame (with no orbit here: the planet)");
+                Assert.That(wp.GetComponent<WarpPoint>(), Is.Null, "a plain transform, not a place");
+                Assert.That(WarpPoint.All.Any(w => w != null && w.transform == wp), Is.False, "nor on the place lists");
+                Assert.That(map.CanFlyTo(map.Selected), Is.False);
+                Assert.That(map.Selected, Is.SameAs(planet), "the choice is kept under it");
+
+                var shift = new Vector3(5000f, 0f, 2000f);
+                planet.transform.position += shift;
+                map.Layout();
+                Assert.That(Vector3.Distance(wp.position, spot + shift), Is.LessThan(100f), "it goes with the planet");
+
+                Vector2 elsewhere = map.ScreenPosOf(spot + shift + new Vector3(0.3e6f, 0f, 0f));
+                map.Click(elsewhere);
+                Assert.That(map.Waypoint, Is.SameAs(wp), "a second click elsewhere moves it");
+                Assert.That(Vector3.Distance(wp.position, spot + shift + new Vector3(0.3e6f, 0f, 0f)), Is.LessThan(100f));
+
+                map.Click(map.ScreenPosOf(moon));
+                Assert.That(map.Waypoint, Is.Null, "a click on a point takes it away");
+                Assert.That(wp == null, Is.True, "and it is gone");
+                Assert.That(map.Selected, Is.SameAs(moon));
+
+                map.Click(gui);
+                Assert.That(map.Waypoint, Is.Not.Null);
+                map.Back();
+                Assert.That(map.Waypoint, Is.Null, "Esc takes it away");
+                Assert.That(map.Local, Is.True, "and stays on the local map");
+                map.Back();
+                Assert.That(map.Local, Is.False, "Esc again: the system map");
+
+                map.Click(map.ScreenPosOf(spot));
+                Assert.That(map.Waypoint, Is.Null, "no waypoint on the system map");
+            }
+            finally
+            {
+                InputFocus.Release(InputFocus.Panel.SystemMap);
+            }
+        }
+
+        [Test]
+        public void AWaypointInsideABodyIsMovedOut()
+        {
+            MakeSystem(planetAtOrigin: true);
+            OpenLocalMap();
+            try
+            {
+                // zoomed all the way in on the planet, a click on its disc
+                map.ZoomAt(map.ScreenPosOf(planet), 1e6f);
+                Vector3 inside = planet.Position + new Vector3(0.08e6f, 0f, 0.06e6f);
+                Vector2 gui = map.ScreenPosOf(inside);
+                Assert.That(map.PointAt(gui), Is.Null, "away from the planet's middle: nothing drawn there");
+                map.Click(gui);
+                var wp = map.Waypoint;
+                Assert.That(wp, Is.Not.Null);
+                Assert.That(map.WaypointMovedOut, Is.SameAs(planet));
+                float safe = SystemMap.SafeRadius(planet);
+                Assert.That(safe, Is.GreaterThanOrEqualTo(planet.bodyRadius + SystemMap.WaypointClearance));
+                Vector3 off = wp.position - planet.Position;
+                Assert.That(off.magnitude, Is.EqualTo(safe).Within(10f), "moved out to a safe height");
+                Assert.That(Vector3.Angle(off, inside - planet.Position), Is.LessThan(0.5f), "straight out from where it was clicked");
+
+                // inside a moon, too, and right on a body's middle
+                Assert.That(map.SetWaypoint(moon.Position + new Vector3(1000f, 0f, 0f)), Is.Not.Null);
+                Assert.That(map.WaypointMovedOut, Is.SameAs(moon));
+                Assert.That(Vector3.Distance(map.Waypoint.position, moon.Position), Is.EqualTo(SystemMap.SafeRadius(moon)).Within(10f));
+                map.SetWaypoint(outerMoon.Position);
+                Assert.That(map.WaypointMovedOut, Is.SameAs(outerMoon));
+                Assert.That(Vector3.Distance(map.Waypoint.position, outerMoon.Position), Is.EqualTo(SystemMap.SafeRadius(outerMoon)).Within(10f));
+
+                // out in space: left where it is
+                Vector3 clear = planet.Position + new Vector3(0f, 0f, 0.9e6f);
+                Vector3 p = clear;
+                Assert.That(SystemMap.OutOfBodies(ref p, new[] { planet, moon, outerMoon }), Is.Null);
+                Assert.That(p, Is.EqualTo(clear));
             }
             finally
             {

@@ -45,9 +45,14 @@ namespace CarrierGame.Demo
     /// The local map (LOCAL MAP beside WARP, L, Y on the pad), with a planet or moon chosen or the
     /// ship at one, shows the planet, its moons and every point of interest round them, centred on
     /// the planet as it goes round and scaled so the outermost moon fits; a high orbit, straight
-    /// over the pole, is drawn off the planet's disc. WARP there warps to a moon or a point of
-    /// interest; on a point of interest at the place the ship is at, FLY TO flies there in real
-    /// time (NavigationMode.TravelTo). BACK, Esc, L (B or Y on the pad) go back to the system map.
+    /// over the pole, is drawn off the planet's disc. It zooms and moves as the system map does
+    /// (its own view, kept relative to the planet so it goes round with it), in to about 200 km
+    /// across; Home fits it again. WARP there warps to a moon or a point of interest; on a point
+    /// of interest at the place the ship is at, FLY TO flies there in real time
+    /// (NavigationMode.TravelTo), and WARP beside it jumps there. A click on empty space puts a
+    /// waypoint there (moved out of a planet or moon it would be inside), which WARP warps to
+    /// (WarpDrive.EngageAt); a click on a point, or Esc, clears it. BACK, Esc, L (B or Y on the
+    /// pad) go back to the system map.
     /// </summary>
     public class SystemMap : MonoBehaviour
     {
@@ -104,10 +109,18 @@ namespace CarrierGame.Demo
         /// <summary>(For the tests: lay the map out for a screen this size, not the real one.)</summary>
         [System.NonSerialized] public Vector2 screenSize;
 
-        /// <summary>How far the view is zoomed in (1: the whole system).</summary>
-        public float Zoom => zoom;
-        /// <summary>The most it zooms in: the map about 2,000 km across.</summary>
-        public float MaxZoom => Mathf.Max(1f, extent * 2f / 2.0e6f);
+        /// <summary>How far the view is zoomed in (1: the whole system, or on the local map the
+        /// whole moon system).</summary>
+        public float Zoom => localPlanet != null ? localZoom : zoom;
+        /// <summary>The most it zooms in: the map about 2,000 km across (the local map: about
+        /// LocalAcrossM).</summary>
+        public float MaxZoom => localPlanet != null ? LocalMaxZoom : SystemMaxZoom;
+        float SystemMaxZoom => Mathf.Max(1f, extent * 2f / 2.0e6f);
+        /// <summary>How much the local map shows across, zoomed all the way in (m).</summary>
+        public const float LocalAcrossM = 2.0e5f;
+        // (fitted, the local map shows localExtent / LocalFit across)
+        const float LocalFit = 0.46f;
+        float LocalMaxZoom => Mathf.Max(1f, localExtent / LocalFit / LocalAcrossM);
         Texture2D disc, ring, arrow;
         float extent = 1f, lastClick = -1f, stickRepeat;
         WarpPoint lastClicked;
@@ -132,6 +145,7 @@ namespace CarrierGame.Demo
             // (it opens on the system map)
             localPlanet = null;
             localOrder.Clear();
+            ClearWaypoint();
             RefreshOrder();
             ResetView();
             Layout();
@@ -150,6 +164,7 @@ namespace CarrierGame.Demo
             InputFocus.Release(InputFocus.Panel.SystemMap);
             SoundFX.Ui(Sfx.UiClear);
             localPlanet = null;
+            ClearWaypoint();
             // (back to the mode it was opened from)
             if (switchedMode) Modes.Return(ModeOfPlay.Navigation);
             switchedMode = false;
@@ -168,6 +183,28 @@ namespace CarrierGame.Demo
         WarpPoint localPlanet;
         readonly List<WarpPoint> localOrder = new List<WarpPoint>();
         float localExtent = 1f;
+        // the local map's view: how far in (1: fitted) and where its middle is, from the planet
+        // (m, x and z), so it goes round with it
+        float localZoom = 1f;
+        Vector2 localView;
+
+        // the waypoint put on the local map (a plain transform in the planet's frame, so it goes
+        // round with it and moves with the origin; not a WarpPoint, which would join the place
+        // lists), the body it was moved out of, if it was, and one handed to the drive, cleared
+        // once the warp is over
+        Transform waypoint, spentWaypoint;
+        WarpPoint waypointMovedOut;
+        // (the last click put the waypoint: a second one on it soon after warps there)
+        bool lastClickedSpot;
+
+        /// <summary>The waypoint put on the local map (null: none).</summary>
+        public Transform Waypoint => waypoint;
+        /// <summary>The planet or moon the waypoint was moved out of (it was clicked inside it, or
+        /// too near its surface), or null.</summary>
+        public WarpPoint WaypointMovedOut => waypointMovedOut;
+        /// <summary>How high over a planet or moon's surface a waypoint inside it is put (m): as
+        /// high as a warp to a site on a surface drops out.</summary>
+        public const float WaypointClearance = 12000f;
 
         /// <summary>The local map is up, in place of the system map: a planet, its moons and
         /// every point of interest round them.</summary>
@@ -199,8 +236,10 @@ namespace CarrierGame.Demo
         {
             var planet = IsOpen ? LocalTarget : null;
             if (planet == null) { SoundFX.Ui(Sfx.UiError); return false; }
+            ClearWaypoint();
             localPlanet = planet;
             RefreshLocal(true);
+            FitLocal();
             if (SelectedAlly != null || Selected == null || !localOrder.Contains(Selected))
                 Selected = HerePlace != null && localOrder.Contains(HerePlace) ? HerePlace : planet;
             SelectedAlly = null;
@@ -215,6 +254,7 @@ namespace CarrierGame.Demo
         public void CloseLocal()
         {
             if (localPlanet == null) return;
+            ClearWaypoint();
             localPlanet = null;
             localOrder.Clear();
             if (Selected != null && !order.Contains(Selected)) Selected = Places.PlaceOf(Selected) ?? Selected;
@@ -243,7 +283,7 @@ namespace CarrierGame.Demo
         /// <summary>The choice is a point of interest at the place the ship is at: FLY TO (Enter,
         /// A, a double click) flies there in real time, as navigation mode's menu does, rather
         /// than warping.</summary>
-        public bool CanFlyTo(WarpPoint p) => p != null && SelectedAlly == null && !Places.IsPlace(p) && HerePlace != null && Places.PlaceOf(p) == HerePlace;
+        public bool CanFlyTo(WarpPoint p) => p != null && SelectedAlly == null && waypoint == null && !Places.IsPlace(p) && HerePlace != null && Places.PlaceOf(p) == HerePlace;
 
         /// <summary>Fly to the point of interest chosen (NavigationMode.TravelTo), and close the map.</summary>
         public bool FlyToSelected()
@@ -260,9 +300,116 @@ namespace CarrierGame.Demo
             return true;
         }
 
-        /// <summary>Enter, A, a double click, the button: fly to the choice if it is a point of
-        /// interest here (FLY TO), otherwise warp to it.</summary>
-        public bool Go() => CanFlyTo(Selected) ? FlyToSelected() : WarpToSelected();
+        /// <summary>Enter, A, a double click, the button: warp to the waypoint if there is one;
+        /// fly to the choice if it is a point of interest here (FLY TO), otherwise warp to it.</summary>
+        public bool Go() => waypoint != null ? WarpToWaypoint() : CanFlyTo(Selected) ? FlyToSelected() : WarpToSelected();
+
+        // ------------------------------------------------------------ the waypoint
+
+        /// <summary>How far from a planet or moon's middle a waypoint has to be (m): clear of its
+        /// surface (and what stands off it) by WaypointClearance.</summary>
+        public static float SafeRadius(WarpPoint body) => Mathf.Max(body.bodyRadius * 1.05f, body.bodyRadius + WaypointClearance);
+
+        /// <summary>A spot moved out of any of `bodies` it is inside (nearer its middle than
+        /// SafeRadius): straight out from the body's middle, level with it, to SafeRadius. Returns
+        /// the body it was moved out of, or null.</summary>
+        public static WarpPoint OutOfBodies(ref Vector3 spot, IEnumerable<WarpPoint> bodies)
+        {
+            WarpPoint movedOut = null;
+            foreach (var b in bodies)
+            {
+                if (b == null || b.bodyRadius <= 0f) continue;
+                float safe = SafeRadius(b);
+                Vector3 c = b.Position;
+                Vector3 off = spot - c;
+                if (off.magnitude >= safe) continue;
+                Vector3 level = new Vector3(off.x, 0f, off.z);
+                Vector3 dir = level.sqrMagnitude > 1f ? level.normalized : off.sqrMagnitude > 1f ? off.normalized : Vector3.right;
+                spot = c + dir * safe;
+                movedOut = b;
+            }
+            return movedOut;
+        }
+
+        /// <summary>The planet and moons on the local map (what a waypoint is kept out of).</summary>
+        IEnumerable<WarpPoint> LocalBodiesList => localOrder.Where(w => w != null && (w == localPlanet || w.kind == WarpPoint.Kind.Moon));
+
+        /// <summary>Put the waypoint (on the local map) at a spot in the world, moved out of a
+        /// planet or moon it would be inside. It is a plain transform in the planet's frame (its
+        /// orbit, which moves but doesn't turn), so it goes round with the planet. Returns it, or
+        /// null if the local map isn't up.</summary>
+        public Transform SetWaypoint(Vector3 world)
+        {
+            if (localPlanet == null) return null;
+            var movedOut = OutOfBodies(ref world, LocalBodiesList);
+            if (waypoint == null)
+            {
+                var frame = OrbitalSystem.OrbitOf(localPlanet.transform);
+                waypoint = new GameObject("Waypoint (map)").transform;
+                waypoint.SetParent(frame != null ? frame.transform : localPlanet.transform, false);
+            }
+            waypoint.position = world;
+            waypointMovedOut = movedOut;
+            SelectedAlly = null;
+            SoundFX.Ui(Sfx.UiLock);
+            return waypoint;
+        }
+
+        /// <summary>Put the waypoint where the local map is clicked (a GUI position): the spot
+        /// under it, level with the planet.</summary>
+        public Transform SetWaypointAt(Vector2 gui)
+        {
+            if (localPlanet == null) return null;
+            Vector2 flat = FromScreen(gui);
+            return SetWaypoint(new Vector3(flat.x, localPlanet.Position.y, flat.y));
+        }
+
+        /// <summary>Take the waypoint away (a point clicked, Esc, the local map left).</summary>
+        public void ClearWaypoint()
+        {
+            waypointMovedOut = null;
+            if (waypoint == null) { waypoint = null; return; }
+            var go = waypoint.gameObject;
+            waypoint = null;
+            if (Application.isPlaying) Destroy(go); else DestroyImmediate(go);
+        }
+
+        /// <summary>A mini-warp to the waypoint (WarpDrive.EngageAt), if the drive allows it; the
+        /// map closes. Too close to the ship: "already there".</summary>
+        public bool WarpToWaypoint()
+        {
+            if (waypoint == null || drive == null) return false;
+            float off = carrier != null ? Vector3.Distance(carrier.transform.position, waypoint.position) : float.MaxValue;
+            if (off < WarpDrive.SpotMinDistance)
+            {
+                SoundFX.Ui(Sfx.UiError);
+                Notices.Post($"Already there: the waypoint is {CombatMode.Distance(off)} off");
+                return false;
+            }
+            if (drive.EngageAt(waypoint, "Waypoint", out string why))
+            {
+                Notices.Post($"Warping to the waypoint: {drive.ChargeTime + drive.TravelTime:F1} s");
+                // (the drive has it now: it goes once the warp is over)
+                ForgetSpent();
+                spentWaypoint = waypoint;
+                waypoint = null;
+                waypointMovedOut = null;
+                Close();
+                return true;
+            }
+            SoundFX.Ui(Sfx.UiError);
+            Notices.Post("Can't warp: " + why);
+            return false;
+        }
+
+        // the waypoint handed to the drive, once the drive is done with it
+        void ForgetSpent()
+        {
+            if (spentWaypoint == null) { spentWaypoint = null; return; }
+            var go = spentWaypoint.gameObject;
+            spentWaypoint = null;
+            if (Application.isPlaying) Destroy(go); else DestroyImmediate(go);
+        }
 
         NavigationMode nav;
         NavigationMode Nav => nav != null ? nav : (nav = FindAnyObjectByType<NavigationMode>());
@@ -271,7 +418,9 @@ namespace CarrierGame.Demo
         /// (`bring` false), the view stays put, so a second click finds it where the first did.</summary>
         public void Select(WarpPoint p, bool bring = true)
         {
-            if (p == null || (p == Selected && SelectedAlly == null)) return;
+            if (p == null || (p == Selected && SelectedAlly == null && waypoint == null)) return;
+            // (choosing a point takes the waypoint away)
+            ClearWaypoint();
             Selected = p;
             if (bring) BringIntoView(p.Position);
             SelectedAlly = null;
@@ -282,6 +431,7 @@ namespace CarrierGame.Demo
         public void SelectAlly(Transform ship)
         {
             if (ship == null || ship == SelectedAlly) return;
+            ClearWaypoint();
             SelectedAlly = ship;
             SoundFX.Ui(Sfx.UiLock);
         }
@@ -454,6 +604,8 @@ namespace CarrierGame.Demo
         void Update()
         {
             if (drive == null || carrier == null) return;
+            // (a waypoint warped to goes once the drive is done with it)
+            if (spentWaypoint != null && (drive.Current == WarpDrive.State.Ready || drive.DestinationSpot != spentWaypoint)) ForgetSpent();
             if (GameMenu.IsOpen || GameMenu.JustClosed) return;   // the pause menu has the keys
             var k = Keyboard.current;
             var pad = Gamepad.current;
@@ -479,19 +631,22 @@ namespace CarrierGame.Demo
             if (k != null)
             {
                 if (k.mKey.wasPressedThisFrame) { Close(); return; }
-                // (Esc on the local map goes back to the system map)
-                if (k.escapeKey.wasPressedThisFrame) { if (local) CloseLocal(); else Close(); return; }
+                // (Esc on the local map takes the waypoint away, if there is one, or goes back to
+                // the system map)
+                if (k.escapeKey.wasPressedThisFrame) { Back(); return; }
                 // L: the local map, and back (read only while the map is up: outside it, L levels off)
                 if (k.lKey.wasPressedThisFrame) { ToggleLocal(); return; }
-                if (!local)
+                if (k.equalsKey.wasPressedThisFrame || k.numpadPlusKey.wasPressedThisFrame) ZoomAt(mapRect.center, 1.5f);
+                if (k.minusKey.wasPressedThisFrame || k.numpadMinusKey.wasPressedThisFrame) ZoomAt(mapRect.center, 1f / 1.5f);
+                if (k.homeKey.wasPressedThisFrame) { if (local) FitLocal(); else ResetView(); }
+                // (Shift+Enter, with FLY TO offered: WARP there instead)
+                if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame)
                 {
-                    if (k.equalsKey.wasPressedThisFrame || k.numpadPlusKey.wasPressedThisFrame) ZoomAt(mapRect.center, 1.5f);
-                    if (k.minusKey.wasPressedThisFrame || k.numpadMinusKey.wasPressedThisFrame) ZoomAt(mapRect.center, 1f / 1.5f);
-                    if (k.homeKey.wasPressedThisFrame) ResetView();
+                    if (k.shiftKey.isPressed && AlsoWarp) WarpToSelected(); else Go();
+                    return;
                 }
-                if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) { Go(); return; }
                 if (k.tabKey.wasPressedThisFrame) Step(k.shiftKey.isPressed ? -1 : 1);
-                if (k.shiftKey.isPressed && !local)
+                if (k.shiftKey.isPressed)
                 {
                     // Shift and the arrows (or WASD) move the view, for as long as they are held
                     // (a way, in GUI space, y down; the view goes that way, as the right stick's does)
@@ -513,18 +668,21 @@ namespace CarrierGame.Demo
             if (pad != null)
             {
                 if (pad.rightStickButton.wasPressedThisFrame) { Close(); return; }
-                // (B on the local map goes back to the system map; Y shows it, and goes back)
-                if (pad.buttonEast.wasPressedThisFrame) { if (local) CloseLocal(); else Close(); return; }
+                // (B on the local map goes back to the system map, as Esc does; Y shows it, and
+                // goes back)
+                if (pad.buttonEast.wasPressedThisFrame) { Back(); return; }
                 if (pad.buttonNorth.wasPressedThisFrame) { ToggleLocal(); return; }
                 if (pad.buttonSouth.wasPressedThisFrame) { Go(); return; }
+                // (X, with FLY TO offered: WARP there instead)
+                if (pad.buttonWest.wasPressedThisFrame && AlsoWarp) { WarpToSelected(); return; }
                 if (pad.rightShoulder.wasPressedThisFrame) Step(1);
                 if (pad.leftShoulder.wasPressedThisFrame) Step(-1);
-                // the right stick moves the view, the triggers zoom it (not the local map's)
+                // the right stick moves the view, the triggers zoom it
                 float dt = Time.unscaledDeltaTime;
                 Vector2 rs = pad.rightStick.ReadValue();
-                if (rs.magnitude > 0.2f && !local) Pan(new Vector2(-rs.x, rs.y) * mapRect.width * 0.8f * dt);
+                if (rs.magnitude > 0.2f) Pan(new Vector2(-rs.x, rs.y) * mapRect.width * 0.8f * dt);
                 float zt = pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue();
-                if (Mathf.Abs(zt) > 0.1f && !local) ZoomAt(mapRect.center, Mathf.Pow(4f, zt * dt));
+                if (Mathf.Abs(zt) > 0.1f) ZoomAt(mapRect.center, Mathf.Pow(4f, zt * dt));
                 Vector2 d = pad.dpad.ReadValue();
                 Vector2 ls = pad.leftStick.ReadValue();
                 if (ls.magnitude > d.magnitude) d = ls;
@@ -563,11 +721,23 @@ namespace CarrierGame.Demo
             }
         }
 
+        /// <summary>Esc, B: on the local map, take the waypoint away if there is one, otherwise go
+        /// back to the system map; on the system map, close.</summary>
+        public void Back()
+        {
+            if (localPlanet == null) { Close(); return; }
+            if (waypoint != null) { ClearWaypoint(); SoundFX.Ui(Sfx.UiClear); return; }
+            CloseLocal();
+        }
+
         /// <summary>A click at a GUI position: choose a place, or warp (WARP button, or a double
-        /// click; FLY TO to a point of interest here), or the local map and back (LOCAL MAP, BACK).</summary>
+        /// click; FLY TO to a point of interest here, with WARP beside it), or the local map and
+        /// back (LOCAL MAP, BACK). On the local map, a click on empty space puts the waypoint
+        /// there (and a second one on it, soon after, warps there).</summary>
         public void Click(Vector2 gui)
         {
             if (warpButton.Contains(gui)) { Go(); return; }
+            if (alsoWarpButton.Contains(gui)) { WarpToSelected(); return; }
             if (localButton.Contains(gui)) { ToggleLocal(); return; }
             // (only on the map's square: zoomed in, places off it are under the panel beside it)
             if (!mapRect.Contains(gui)) return;
@@ -578,6 +748,7 @@ namespace CarrierGame.Demo
                 bool again = ally == lastClickedAlly && Time.unscaledTime - lastClick < 0.4f;
                 lastClickedAlly = ally;
                 lastClicked = null;
+                lastClickedSpot = false;
                 lastClick = Time.unscaledTime;
                 SelectAlly(ally);
                 if (again) WarpToAlly();
@@ -585,7 +756,20 @@ namespace CarrierGame.Demo
             }
             lastClickedAlly = null;
             var p = PointAt(gui);
-            if (p == null) return;
+            if (p == null)
+            {
+                // (empty space on the local map: the waypoint; a second click on it warps there)
+                if (localPlanet == null) return;
+                bool onIt = lastClickedSpot && waypoint != null && Time.unscaledTime - lastClick < 0.4f
+                            && Vector2.Distance(ToScreen(waypoint.position), gui) < 10f * Hud.S;
+                lastClicked = null;
+                lastClickedSpot = true;
+                lastClick = Time.unscaledTime;
+                if (onIt) { Go(); return; }
+                SetWaypointAt(gui);
+                return;
+            }
+            lastClickedSpot = false;
             bool twice = p == lastClicked && Time.unscaledTime - lastClick < 0.4f;
             lastClicked = p;
             lastClick = Time.unscaledTime;
@@ -676,13 +860,14 @@ namespace CarrierGame.Demo
         /// <summary>Zoom by `factor` about a GUI position (it stays over the same place).</summary>
         public void ZoomAt(Vector2 gui, float factor)
         {
-            if (localPlanet != null) return;   // (the local map keeps its planet and its moons in view)
             Layout();
             Vector2 at = FromScreen(gui);
-            zoom = Mathf.Clamp(zoom * factor, 1f, MaxZoom);
+            if (localPlanet != null) localZoom = Mathf.Clamp(localZoom * factor, 1f, LocalMaxZoom);
+            else zoom = Mathf.Clamp(zoom * factor, 1f, SystemMaxZoom);
             Layout();
             Vector2 now = FromScreen(gui);
-            view += at - now;
+            if (localPlanet != null) localView += at - now;
+            else view += at - now;
             ClampView();
             Layout();
         }
@@ -690,18 +875,26 @@ namespace CarrierGame.Demo
         /// <summary>Move the view by a drag of `px` (GUI space).</summary>
         public void Pan(Vector2 px)
         {
-            if (localPlanet != null) return;
             Layout();
-            view += new Vector2(-px.x, px.y) / pxPerM;
+            if (localPlanet != null) localView += new Vector2(-px.x, px.y) / pxPerM;
+            else view += new Vector2(-px.x, px.y) / pxPerM;
             ClampView();
             Layout();
         }
 
-        /// <summary>The whole system again.</summary>
+        /// <summary>The whole system again (and the local map fitted).</summary>
         public void ResetView()
         {
             zoom = 1f;
             view = Vector2.zero;
+            FitLocal();
+        }
+
+        /// <summary>The local map fitted again (Home there): on the planet, the outermost moon in.</summary>
+        public void FitLocal()
+        {
+            localZoom = 1f;
+            localView = Vector2.zero;
             dragging = false;
             leftDown = leftDrag = false;
         }
@@ -709,11 +902,11 @@ namespace CarrierGame.Demo
         /// <summary>Move the view, if need be, so a place is on it (well inside the edge).</summary>
         public void BringIntoView(Vector3 world)
         {
-            if (localPlanet != null) return;
             Layout();
             var inner = new Rect(mapRect.x + mapRect.width * 0.1f, mapRect.y + mapRect.height * 0.1f, mapRect.width * 0.8f, mapRect.height * 0.8f);
             if (inner.Contains(ToScreen(world))) return;
-            view = new Vector2(world.x, world.z) - starFlat;
+            if (localPlanet != null) localView = Flat(world - localPlanet.Position);
+            else view = new Vector2(world.x, world.z) - starFlat;
             ClampView();
             Layout();
         }
@@ -721,10 +914,18 @@ namespace CarrierGame.Demo
         /// <summary>A place is in the map's square now (GUI space).</summary>
         public bool InView(Vector3 world) => mapRect.Contains(ToScreen(world));
 
+        /// <summary>Where a point in the world is drawn on the map (GUI space).</summary>
+        public Vector2 ScreenPosOf(Vector3 world) => ToScreen(world);
+
+        /// <summary>The map's square (GUI space).</summary>
+        public Rect MapRect => mapRect;
+
         void ClampView()
         {
             float most = extent * 1.05f;
             if (view.magnitude > most) view = view.normalized * most;
+            float localMost = localExtent * 1.05f;
+            if (localView.magnitude > localMost) localView = localView.normalized * localMost;
         }
 
         /// <summary>A label's rect is all on the map, below its title.</summary>
@@ -747,12 +948,14 @@ namespace CarrierGame.Demo
             infoRect = new Rect(mapRect.xMax + margin, mapRect.y, infoW, side);
             Vector3 star = WarpPoint.All.FirstOrDefault(w => w != null && w.kind == WarpPoint.Kind.Star)?.Position ?? Vector3.zero;
             starFlat = new Vector2(star.x, star.z);
-            zoom = Mathf.Clamp(zoom, 1f, MaxZoom);
+            zoom = Mathf.Clamp(zoom, 1f, SystemMaxZoom);
             if (localPlanet != null)
             {
-                // the local map: on the planet (kept there as it goes round), the outermost moon in
-                pxPerM = mapRect.width * 0.46f / Mathf.Max(1f, localExtent);
-                viewWorld = Flat(localPlanet.Position);
+                // the local map: its view relative to the planet (so it goes round with it),
+                // fitted with the outermost moon in
+                localZoom = Mathf.Clamp(localZoom, 1f, LocalMaxZoom);
+                pxPerM = mapRect.width * LocalFit / Mathf.Max(1f, localExtent) * localZoom;
+                viewWorld = Flat(localPlanet.Position) + localView;
             }
             else
             {
@@ -760,9 +963,18 @@ namespace CarrierGame.Demo
                 viewWorld = starFlat + view;
             }
             center = ToScreen(Vector3.zero);
-            // WARP (FLY TO), with LOCAL MAP (BACK) beside it when there is a local map to show
+            // WARP (FLY TO), with LOCAL MAP (BACK) beside it when there is a local map to show,
+            // and with FLY TO, WARP between them
             var row = new Rect(infoRect.x + 20f * s, infoRect.yMax - 120f * s, infoRect.width - 40f * s, 50f * s);
-            if (localPlanet != null || LocalTarget != null)
+            alsoWarpButton = Rect.zero;
+            if (AlsoWarp)
+            {
+                float gap = 10f * s, third = (row.width - gap * 2f) / 3f;
+                warpButton = new Rect(row.x, row.y, third, row.height);
+                alsoWarpButton = new Rect(warpButton.xMax + gap, row.y, third, row.height);
+                localButton = new Rect(alsoWarpButton.xMax + gap, row.y, row.xMax - alsoWarpButton.xMax - gap, row.height);
+            }
+            else if (localPlanet != null || LocalTarget != null)
             {
                 float gap = 10f * s;
                 warpButton = new Rect(row.x, row.y, (row.width - gap) * 0.5f, row.height);
@@ -775,9 +987,14 @@ namespace CarrierGame.Demo
             }
         }
 
-        Rect localButton;
+        Rect localButton, alsoWarpButton;
         /// <summary>The LOCAL MAP button (BACK on the local map); empty when it isn't shown.</summary>
         public Rect LocalButtonRect => localButton;
+        /// <summary>The WARP button beside FLY TO (a point of interest here, on the local map:
+        /// FLY TO flies there in real time, WARP jumps); empty when it isn't shown.</summary>
+        public Rect AlsoWarpButtonRect => alsoWarpButton;
+        /// <summary>FLY TO is offered on the local map, and WARP beside it.</summary>
+        bool AlsoWarp => localPlanet != null && CanFlyTo(Selected);
 
         void OnGUI()
         {
@@ -791,7 +1008,8 @@ namespace CarrierGame.Demo
             Hud.Panel(mapRect);
             Hud.Panel(infoRect);
             GUI.Label(new Rect(mapRect.x + 14f * s, mapRect.y + 10f * s, mapRect.width, 40f * s),
-                localPlanet != null ? $"<b>{localPlanet.displayName.ToUpper()}</b>   <color=#9aa4b0>local map: its moons and points of interest</color>"
+                localPlanet != null ? $"<b>{localPlanet.displayName.ToUpper()}</b>   <color=#9aa4b0>" +
+                                      (localZoom > 1.01f ? $"local map   zoom {localZoom:0.#}x   Home: fit" : "local map: its moons and points of interest") + "</color>"
                                     : $"<b>{StarSystems.Current.name.ToUpper()}</b>   <color=#9aa4b0>system map: mini-warp</color>", Hud.Text(22));
 
             var label = Hud.Text(15);
@@ -799,7 +1017,23 @@ namespace CarrierGame.Demo
             else SystemBodies(s, label);
             // the frigate, and the way to the chosen place (or ally)
             Vector2 me = ToScreen(carrier.transform.position);
-            if (SelectedAlly != null)
+            if (waypoint != null)
+            {
+                // the waypoint: a cross in a ring, named
+                Vector2 wp = ToScreen(waypoint.position);
+                DottedLine(me, wp, new Color(0.55f, 0.8f, 1f, 0.8f), 8f * s);
+                float pulse = 1f + 0.15f * Mathf.Sin(Time.unscaledTime * 6f);
+                Draw(ring, wp, 30f * s * pulse, new Color(1f, 0.85f, 0.4f, 1f));
+                if (Event.current.type == EventType.Repaint && OnMap(wp, -8f * s))
+                {
+                    var wc = new Color(1f, 0.85f, 0.4f, 1f);
+                    Hud.Fill(new Rect(wp.x - 7f * s, wp.y - 0.75f * s, 14f * s, 1.5f * s), wc);
+                    Hud.Fill(new Rect(wp.x - 0.75f * s, wp.y - 7f * s, 1.5f * s, 14f * s), wc);
+                }
+                var wr = new Rect(wp.x + 16f * s, wp.y - 9f * s, 200f * s, 24f * s);
+                if (OnMap(wp, 0f) && Inside(new Rect(wr.x, wr.y, 70f * s, wr.height))) GUI.Label(wr, "<color=#ffd966>Waypoint</color>", label);
+            }
+            else if (SelectedAlly != null)
             {
                 Vector2 ap = ToScreen(SelectedAlly.position);
                 DottedLine(me, ap, new Color(0.55f, 0.8f, 1f, 0.8f), 8f * s);
@@ -813,7 +1047,7 @@ namespace CarrierGame.Demo
                 float pulse = 1f + 0.15f * Mathf.Sin(Time.unscaledTime * 6f);
                 Draw(ring, sp, 34f * s * pulse, new Color(0.55f, 0.85f, 1f, 1f));
             }
-            if (Hover != null && Hover != Selected) Draw(ring, ScreenPosOf(Hover), 30f * s, new Color(1f, 1f, 1f, 0.6f));
+            if (Hover != null && (Hover != Selected || waypoint != null)) Draw(ring, ScreenPosOf(Hover), 30f * s, new Color(1f, 1f, 1f, 0.6f));
             if (OnMap(me, 0f))
             {
                 var m = GUI.matrix;
@@ -867,8 +1101,10 @@ namespace CarrierGame.Demo
             foreach (var w in localOrder)
             {
                 Vector2 p = ScreenPosOf(w);
-                if (!OnMap(p, 40f * s)) continue;
-                if (w == localPlanet || w.kind == WarpPoint.Kind.Moon) Draw(disc, p, BodyPx(w), w.mapColor);
+                bool body = w == localPlanet || w.kind == WarpPoint.Kind.Moon;
+                // (zoomed in, a body's disc can be on the map with its middle well off it)
+                if (!OnMap(p, 40f * s + (body ? BodyPx(w) * 0.5f : 0f))) continue;
+                if (body) BodyDisc(p, BodyPx(w), w.mapColor);
                 // (a landmark: a ring with a dot, so it shows on its body's disc, which is its colour)
                 else if (w.kind == WarpPoint.Kind.Landmark)
                 {
@@ -892,8 +1128,8 @@ namespace CarrierGame.Demo
                 string name = w.displayName + (here ? "  <color=#7ee08a>(here)</color>" : "") + (w.Threatened ? "  <color=#ff6050>!</color>" : "");
                 var content = new GUIContent(name);
                 Vector2 size = label.CalcSize(content);
-                // (beside a body's disc, not on it)
-                float off = (w == localPlanet || w.kind == WarpPoint.Kind.Moon ? BodyPx(w) * 0.5f : 0f) + 10f * s;
+                // (beside a body's disc, not on it; zoomed in on a big one, just off its middle)
+                float off = (w == localPlanet || w.kind == WarpPoint.Kind.Moon ? Mathf.Min(BodyPx(w) * 0.5f, mapRect.width * 0.1f) : 0f) + 10f * s;
                 var r = new Rect(p.x + off, p.y - 9f * s, size.x, size.y);
                 bool must = w == Selected || w == Hover || here;
                 if (!OnMap(p, 0f) || !Inside(r)) continue;
@@ -1081,7 +1317,26 @@ namespace CarrierGame.Demo
             // (a copy: Hud.Text's styles are shared)
             var body = Wrapped(ref bodyStyle, 17);
             var ally = SelectedAlly != null ? AllyOf(SelectedAlly) : null;
-            if (ally != null)
+            float waypointOff = waypoint != null ? Vector3.Distance(carrier.transform.position, waypoint.position) : 0f;
+            if (waypoint != null)
+            {
+                GUI.Label(new Rect(x, y, w, 34f * s), "<b>Waypoint</b>", Hud.Text(26));
+                y += 36f * s;
+                GUI.Label(new Rect(x, y, w, 24f * s), $"<color=#9aa4b0>A spot of your own, by {localPlanet?.displayName}</color>", body);
+                y += 34f * s;
+                if (waypointMovedOut != null)
+                {
+                    var mc = new GUIContent($"<color=#9aa4b0>It was inside {waypointMovedOut.displayName}: moved out to {CombatMode.Distance(SafeRadius(waypointMovedOut) - waypointMovedOut.bodyRadius)} over it</color>");
+                    float mh = body.CalcHeight(mc, w);
+                    GUI.Label(new Rect(x, y, w, mh), mc, body);
+                    y += mh + 8f * s;
+                }
+                float tripW = drive.TravelTimeTo(waypoint.position);
+                GUI.Label(new Rect(x, y, w, 60f * s),
+                    waypointOff < WarpDrive.SpotMinDistance ? $"<color=#7ee08a>Already there ({CombatMode.Distance(waypointOff)} off)</color>"
+                        : $"Distance  <b>{waypointOff / 1000f:F0} km</b>\nWarp time  <b>{drive.ChargeTime + tripW:F1} s</b>  <color=#9aa4b0>(charge {drive.ChargeTime:F0} s + trip {tripW:F1} s)</color>", body);
+            }
+            else if (ally != null)
             {
                 var a = ally.Value;
                 GUI.Label(new Rect(x, y, w, 34f * s), $"<b>{a.name}</b>", Hud.Text(26));
@@ -1115,9 +1370,9 @@ namespace CarrierGame.Demo
                 y += h + 18f * s;
                 float km = drive.DistanceTo(Selected) / 1000f;
                 bool here = IsHere(Selected);
-                GUI.Label(new Rect(x, y, w, 60f * s),
+                GUI.Label(new Rect(x, y, w, 84f * s),
                     here ? "<color=#7ee08a>You are here</color>"
-                         : CanFlyTo(Selected) ? $"Distance  <b>{km:F0} km</b>\n<color=#9aa4b0>Here at {HerePlace.displayName}: FLY TO flies there, in real time</color>"
+                         : CanFlyTo(Selected) ? $"Distance  <b>{km:F0} km</b>\n<color=#9aa4b0>Here at {HerePlace.displayName}: FLY TO flies there, in real time; WARP jumps ({drive.ChargeTime + drive.TravelTimeTo(Selected):F1} s)</color>"
                          : $"Distance  <b>{km:F0} km</b>\nWarp time  <b>{drive.ChargeTime + drive.TravelTimeTo(Selected):F1} s</b>  <color=#9aa4b0>(charge {drive.ChargeTime:F0} s + trip {drive.TravelTimeTo(Selected):F1} s)</color>", body);
             }
             bool ok = drive.CanWarp(out string why);
@@ -1125,26 +1380,37 @@ namespace CarrierGame.Demo
             GUI.Label(new Rect(x, warpButton.y - 40f * s, w, 30f * s), status, body);
             // (a point of interest here is flown to, not warped to: the drive isn't needed)
             bool fly = ally == null && CanFlyTo(Selected);
-            bool usable = fly || (ok && (ally != null ? ally.Value.noWarp == null : Selected != null && !IsHere(Selected)));
-            bool two = localButton.width > 0f;
+            bool usable = fly || (ok && (waypoint != null ? waypointOff >= WarpDrive.SpotMinDistance
+                                         : ally != null ? ally.Value.noWarp == null : Selected != null && !IsHere(Selected)));
+            bool two = localButton.width > 0f, three = alsoWarpButton.width > 0f;
+            int buttonPx = three ? 17 : two ? 20 : 24;
             string go = fly ? "FLY TO" : "WARP";
-            Hud.Fill(warpButton, usable ? new Color(0.2f, 0.45f, 0.8f, 0.9f) : new Color(0.25f, 0.28f, 0.32f, 0.8f));
-            Hud.Outline(warpButton, Mathf.Max(1f, 2f * s), usable ? new Color(0.6f, 0.85f, 1f) : new Color(0.5f, 0.55f, 0.6f));
-            GUI.Label(warpButton, usable ? $"<b>{go}</b>" : $"<color=#9aa4b0><b>{go}</b></color>", Hud.Text(two ? 20 : 24, true, TextAnchor.MiddleCenter));
+            Button(warpButton, go, usable, buttonPx);
+            // (beside FLY TO: WARP jumps there instead, with the drive)
+            if (three) Button(alsoWarpButton, "WARP", ok, buttonPx);
             if (two)
             {
                 Hud.Fill(localButton, new Color(0.18f, 0.36f, 0.48f, 0.9f));
                 Hud.Outline(localButton, Mathf.Max(1f, 2f * s), new Color(0.6f, 0.85f, 1f));
-                GUI.Label(localButton, localPlanet != null ? "<b>BACK</b>" : "<b>LOCAL MAP</b>", Hud.Text(20, true, TextAnchor.MiddleCenter));
+                GUI.Label(localButton, localPlanet != null ? "<b>BACK</b>" : "<b>LOCAL MAP</b>", Hud.Text(three ? buttonPx : 20, true, TextAnchor.MiddleCenter));
             }
             bool pad = PadSupport.UsingPad && Gamepad.current != null;
             string help = localPlanet != null
-                ? (pad ? "Stick / D-pad: choose   LB/RB: step\nA: warp, or fly to a point here\nY or B: the system map   R3: close"
-                       : "Click, arrows or WASD: choose   Tab: step\nWARP / FLY TO, double-click or Enter: go\nL, Esc or BACK: the system map   M: close")
+                ? (pad ? "Stick / D-pad: choose   LB/RB: step\nA: warp or fly to   X: warp to a point here\nRight stick: move   LT/RT: zoom\nY or B: the system map   R3: close"
+                       : "Click, arrows or WASD: choose   Tab: step\nEnter: WARP / FLY TO   Shift+Enter: WARP\nClick empty space: waypoint   Esc: clear it\nWheel, +/-: zoom   drag, Shift+arrows: move\nHome: fit   L, Esc, BACK: back   M: close")
                 : (pad ? "Stick / D-pad: choose   LB/RB: step\nA: warp   B or R3: close   Y: local map\nRight stick: move   LT/RT: zoom"
                        : "Click, arrows or WASD: choose   Tab: step\nWARP, double-click or Enter: warp   M/Esc: close\nWheel or +/-: zoom   drag or Shift+arrows: move\nHome: the whole system   L: the local map");
             var helpStyle = Wrapped(ref helpTextStyle, 13);
             GUI.Label(new Rect(x, warpButton.yMax + 10f * s, w, Mathf.Max(20f * s, Screen.height - warpButton.yMax - 14f * s)), $"<color=#9aa4b0>{help}</color>", helpStyle);
+        }
+
+        /// <summary>WARP or FLY TO: blue when it can be used, grey when not.</summary>
+        static void Button(Rect r, string text, bool usable, int px)
+        {
+            float s = Hud.S;
+            Hud.Fill(r, usable ? new Color(0.2f, 0.45f, 0.8f, 0.9f) : new Color(0.25f, 0.28f, 0.32f, 0.8f));
+            Hud.Outline(r, Mathf.Max(1f, 2f * s), usable ? new Color(0.6f, 0.85f, 1f) : new Color(0.5f, 0.55f, 0.6f));
+            GUI.Label(r, usable ? $"<b>{text}</b>" : $"<color=#9aa4b0><b>{text}</b></color>", Hud.Text(px, true, TextAnchor.MiddleCenter));
         }
 
         // what is round the place chosen, as the info panel puts it (worked out once a frame:
@@ -1213,6 +1479,35 @@ namespace CarrierGame.Demo
             GUI.color = col;
             GUI.DrawTexture(new Rect(c.x - size * 0.5f, c.y - size * 0.5f, size, size), t);
             GUI.color = old;
+        }
+
+        /// <summary>A planet or moon's disc on the local map, cut off at the map's edge (zoomed in,
+        /// it can be far bigger than the map): a small one is the disc texture, clipped to the
+        /// map; a big one is filled row by row, so its edge stays sharp.</summary>
+        void BodyDisc(Vector2 c, float size, Color col)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (size <= mapRect.width * 0.5f)
+            {
+                GUI.BeginGroup(mapRect);
+                var old = GUI.color;
+                GUI.color = col;
+                GUI.DrawTexture(new Rect(c.x - mapRect.x - size * 0.5f, c.y - mapRect.y - size * 0.5f, size, size), disc);
+                GUI.color = old;
+                GUI.EndGroup();
+                return;
+            }
+            // (in doubles: zoomed in on a planet, its radius can be tens of thousands of pixels)
+            double r = size * 0.5, step = Mathf.Max(2f, 2f * Hud.S);
+            double top = System.Math.Max(mapRect.yMin, c.y - r), bottom = System.Math.Min(mapRect.yMax, c.y + r);
+            for (double y = top; y < bottom; y += step)
+            {
+                double h = System.Math.Min(step, bottom - y);
+                double dy = y + h * 0.5 - c.y;
+                double half = System.Math.Sqrt(System.Math.Max(0.0, r * r - dy * dy));
+                double x0 = System.Math.Max(mapRect.xMin, c.x - half), x1 = System.Math.Min(mapRect.xMax, c.x + half);
+                if (x1 > x0) Hud.Fill(new Rect((float)x0, (float)y, (float)(x1 - x0), (float)h), col);
+            }
         }
 
         /// <summary>A dotted circle, only the part of it on the map: a dot every few pixels, so

@@ -630,9 +630,14 @@ Enemy guns lead their target and have some spread. The enemies fly orbits around
 - **Help.** An on-screen help list shows only the controls that work on the current ship, and the
   text size can be changed.
 - **Pause menu.** Esc or P (Start on the pad) pauses the game and opens a menu with Resume,
-  Restart, Sound on/off, Co-op, the HUD's settings, the voices (Wingman voice, Bridge crew
+  Restart, Sound on/off, Star system, Co-op, the HUD's settings, the voices (Wingman voice, Bridge crew
   voice) and Quit. Restart and Quit ask you to press
-  them a second time to confirm. The captain in command is shown below the menu (chosen on the
+  them a second time to confirm. **Star system** shows the system you're in; Enter (or
+  left/right, or a click on its < or > side) picks another of the systems in this build and asks
+  "Move to the Nine Hells? Your hold, credits and parts there are that system's save": press it
+  again within 8 s to go. Your frigate and captain go with you, this system's save is written
+  first, and in co-op the connection goes too (the server puts you in that system's room). The
+  choice is kept for the next time the game starts. The captain in command is shown below the menu (chosen on the
   start menu; she can't be changed once the game has started).
 - **Setting up the HUD.** In the pause menu, kept for next time:
   - **The captain** shown or hidden: without her portrait the console is narrower, the ship's
@@ -2207,8 +2212,17 @@ hosting, and the round trip to the server.
 - **Turned away.** Without a key, or with one the server doesn't know (or has revoked), the panel
   says so.
 
+**Which star system.** Each star system is its own room on the server: the players in the
+Testing System play together, and those in the Nine Hells together. The players panel at the top
+of the screen names the system each player is in when it isn't yours ("Bot (Nine Hells)"). If
+everyone else (other players or an AI wingman) is in another system, the co-op panel has a
+**Join them in the Nine Hells** button (Enter, or A on the pad) and stays open until you choose
+(it closes by itself once you're connected otherwise). It takes your frigate, captain and
+connection there, as the pause menu's **Star system** item does. Each system keeps its own
+save, so your hold, credits and parts there are that system's.
+
 To skip the question, start the game with `-connect <address>:<port> [-name <name>] [-apikey
-<key>]`, or open the web version with `?server=<address>:<port>&name=<name>&connect`. A key given
+<key>]` (and `-system ninehells` to start in the Nine Hells), or open the web version with `?server=<address>:<port>&name=<name>&connect`. A key given
 with `-apikey` (or `&apikey=<key>` in the page address, for automated tests) is used but not
 kept.
 
@@ -2829,7 +2843,11 @@ so servers need rebuilding (above).
   - At Corsair Haven the station's guns go for the bot's ship, and the hits reach it.
   - With the bot in the level, it checks that the enemies are scaled for two players: their
     hull is tougher, and an enemy's shot fires at the stronger damage.
-  - Last, it leaves, checking the game carries on alone and the enemies are back to normal.
+  - Then it leaves, checking the game carries on alone and the enemies are back to normal.
+  - Last (not on the web), it connects again and moves to the Nine Hells the way the pause
+    menu's Star system does, checking that it arrives with the same frigate and captain, still
+    connected, and that the server has it in the Nine Hells' room. The test suite's coop stage
+    also looks for "Tester is in 'NineHells'" in the server's log.
   - `-coopquick` skips the Corsair Haven part. On the web, use
     `?systemtest&cooptest&server=<address>:<port>&connect`.
 - `Tools/WebTest/cooptest.sh [build dir]` runs the quick version against the web build in

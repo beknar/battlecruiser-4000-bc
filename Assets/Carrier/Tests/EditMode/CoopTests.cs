@@ -306,4 +306,97 @@ namespace CarrierGame.Tests
             Assert.That(c.Rtt, Is.EqualTo(0.0));
         }
     }
+
+    /// <summary>Co-op and the star systems: the roster names the systems, the co-op panel offers
+    /// to join the others where they are, and the pause menu steps through the systems.</summary>
+    public class CoopSystemTests
+    {
+        static CoopPlayer P(int id, string level, bool ai = false) => new CoopPlayer { id = id, name = $"P{id}", level = level, ai = ai };
+
+        [Test]
+        public void TheRosterNamesTheSystemNotItsScene()
+        {
+            string line = CoopMenu.RosterLine(P(2, "NineHells"), myId: 1, hostId: 2, roomLevel: "StarSystem");
+            Assert.That(line, Does.Contain("(Nine Hells)"));
+            Assert.That(line, Does.Not.Contain("NineHells"));
+            Assert.That(line, Does.Not.Contain("host"), "the host of another level isn't mine");
+            Assert.That(CoopMenu.RosterLine(P(3, "StarSystem"), 1, 2, "NineHells"), Does.Contain("(Testing System)"));
+        }
+
+        [Test]
+        public void TheRosterSaysNothingOfWhereForThoseHere()
+        {
+            string line = CoopMenu.RosterLine(P(2, "StarSystem"), myId: 1, hostId: 2, roomLevel: "StarSystem");
+            Assert.That(line, Does.Contain("host"));
+            Assert.That(line, Does.Not.Contain("("));
+        }
+
+        [Test]
+        public void ALevelThatIsNoSystemIsShownAsItIs()
+        {
+            Assert.That(StarSystems.NameOfLevel("NineHells"), Is.EqualTo("Nine Hells"));
+            Assert.That(StarSystems.NameOfLevel("StarSystem"), Is.EqualTo("Testing System"));
+            Assert.That(StarSystems.NameOfLevel("Proving Ground"), Is.EqualTo("Proving Ground"));
+            Assert.That(StarSystems.NameOfLevel(null), Is.EqualTo(""));
+        }
+
+        [Test]
+        public void TheOthersElsewhereAreOfferedToJoin()
+        {
+            // me in the Testing System, the AI wingman in the Nine Hells
+            var players = new[] { P(1, "StarSystem"), P(2, "NineHells", ai: true) };
+            var offer = CoopMenu.JoinOffer(players, 1, "StarSystem");
+            Assert.That(offer, Is.Not.Null);
+            Assert.That(offer.scene, Is.EqualTo("NineHells"));
+            Assert.That(CoopMenu.JoinLabel(offer), Is.EqualTo("Join them in the Nine Hells"));
+        }
+
+        [Test]
+        public void NoOfferWhenSomeoneIsHere()
+        {
+            var players = new[] { P(1, "StarSystem"), P(2, "NineHells"), P(3, "StarSystem") };
+            Assert.That(CoopMenu.JoinOffer(players, 1, "StarSystem"), Is.Null);
+        }
+
+        [Test]
+        public void NoOfferAloneOrWithNoOneConnected()
+        {
+            Assert.That(CoopMenu.JoinOffer(new[] { P(1, "StarSystem") }, 1, "StarSystem"), Is.Null);
+            Assert.That(CoopMenu.JoinOffer(new CoopPlayer[0], 1, "StarSystem"), Is.Null);
+            Assert.That(CoopMenu.JoinOffer(null, 1, "StarSystem"), Is.Null);
+        }
+
+        [Test]
+        public void NoOfferToASystemThisBuildHasnt()
+        {
+            var players = new[] { P(1, "StarSystem"), P(2, "NineHells") };
+            Assert.That(CoopMenu.JoinOffer(players, 1, "StarSystem", s => s.id != "ninehells"), Is.Null);
+        }
+
+        [Test]
+        public void NoOfferToALevelThatIsNoSystem()
+        {
+            var players = new[] { P(1, "StarSystem"), P(2, "Proving Ground") };
+            Assert.That(CoopMenu.JoinOffer(players, 1, "StarSystem"), Is.Null);
+        }
+
+        [Test]
+        public void TheOfferIsWhereMostOfThemAre()
+        {
+            // (from a level that is no system: the others split between the two)
+            var players = new[] { P(1, "Proving Ground"), P(2, "StarSystem"), P(3, "NineHells"), P(4, "NineHells") };
+            Assert.That(CoopMenu.JoinOffer(players, 1, "Proving Ground").scene, Is.EqualTo("NineHells"));
+        }
+
+        [Test]
+        public void ThePauseMenuStepsRoundTheSystems()
+        {
+            var testing = StarSystems.Find("testing");
+            var nine = StarSystems.Find("ninehells");
+            Assert.That(StarSystems.Step(testing, +1), Is.SameAs(nine));
+            Assert.That(StarSystems.Step(nine, +1), Is.SameAs(testing), "round again");
+            Assert.That(StarSystems.Step(testing, -1), Is.SameAs(nine));
+            Assert.That(StarSystems.Step(testing, +1, s => s == testing), Is.SameAs(testing), "only this one in the build: nowhere else to go");
+        }
+    }
 }

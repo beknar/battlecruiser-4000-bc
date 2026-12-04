@@ -235,6 +235,26 @@ namespace CarrierGame.Demo
             for (int i = 0; i < 3 && Hud.UserScale < size0 - 0.01f; i++) HudSettings.ChangeSize(+1);
             Log($"  HUD size: {size0:P0}; > {size1:P0}; < {size2:P0}; < {size3:P0}");
             results.Add(("the HUD size's < makes it smaller and > bigger", sizeRow >= 0 && size1 > size0 && size2 < size1 && size3 < size2));
+            // the star system row: this one's name; right asks about the next (named, with what
+            // the move means for the save), and left takes it back without going anywhere
+            {
+                string scene0 = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+                for (int i = 0; i < 20 && menu != null && !menu.SelectedLabel.StartsWith("Star system"); i++)
+                    yield return Key(kb, UnityEngine.InputSystem.Key.DownArrow);
+                string shown = menu != null ? menu.SelectedLabel : "";
+                yield return Key(kb, UnityEngine.InputSystem.Key.RightArrow);
+                yield return new WaitForSecondsRealtime(0.2f);
+                string asked = menu != null ? menu.SelectedLabel : "";
+                Shot("h12_menu_system");
+                yield return Key(kb, UnityEngine.InputSystem.Key.LeftArrow);
+                string undone = menu != null ? menu.SelectedLabel : "";
+                bool stayed = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == scene0;
+                bool another = StarSystems.Step(StarSystems.Current, +1, StarSystems.Available) != StarSystems.Current;
+                Log($"  menu star system: '{shown}'; right: '{asked}'; left: '{undone}'; still in {scene0} {stayed}");
+                results.Add(("the pause menu's star system row names this system, and a move to another asks first, naming the save",
+                             shown.StartsWith($"Star system:") && shown.Contains(StarSystems.Current.name) && stayed && undone == shown &&
+                             (another ? asked.StartsWith("Move to the") && asked.Contains("save") : asked == shown)));
+            }
             yield return Key(kb, UnityEngine.InputSystem.Key.Escape);
             yield return new WaitForSeconds(0.3f);
 

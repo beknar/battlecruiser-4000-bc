@@ -311,11 +311,57 @@ namespace CarrierGame.Demo
             hull.cannotDie = false;
             CoopClient.Message -= OnBotMessage;
 
+            // ---- another star system in the middle of a game, connected (not on the web, where
+            // the page's build has only its own system)
+            if (!web) yield return CoopSystemMove(results);
+
             int passed = results.Count(x => x.Item2);
             foreach (var (name, ok) in results) Log($"  {(ok ? "ok  " : "FAIL")} {name}");
             Log(passed == results.Count
                 ? $"PASS: co-op ({passed} of {results.Count})"
                 : $"FAIL: co-op ({passed} of {results.Count} passed: failed {string.Join(", ", results.Where(x => !x.Item2).Select(x => x.Item1))})");
+        }
+
+        /// <summary>The pause menu's move to another system, made while connected: back on to the
+        /// server (the test above left it), then GameMenu.ChangeSystem to the Nine Hells. The game
+        /// ends up there with the same frigate and captain, the connection outlives the load, and
+        /// the server has me in the Nine Hells' room (its roster says level NineHells, and its room
+        /// message too). The level is over for this test after it: the last thing it does.</summary>
+        IEnumerator CoopSystemMove(List<(string, bool)> results)
+        {
+            var client = CoopClient.Instance;
+            var nine = StarSystems.Find("ninehells");
+            string frigate0 = PlayerFrigate.Flying;
+            int captain0 = Captain.Index;
+            // (the same server, name and key: the address in full, the key the one given at launch)
+            CoopClient.Connect(client.Url, 0, LaunchArgs.ValueOf("-name") ?? client.MyName);
+            float until = Time.realtimeSinceStartup + 15f;
+            while (!CoopClient.Active && Time.realtimeSinceStartup < until) yield return null;
+            Log($"  connected again as #{client.MyId}: room '{client.RoomLevel}'; the Nine Hells in this build {StarSystems.Available(nine)}");
+            // (this test goes on in the next level: it isn't the scene's any more)
+            DontDestroyOnLoad(gameObject);
+            var oldDemo = demo;
+            bool moving = CoopClient.Active && GameMenu.ChangeSystem(nine);
+            CoopPlayer me = null;
+            bool there = false;
+            until = Time.realtimeSinceStartup + 60f;
+            while (moving && Time.realtimeSinceStartup < until)
+            {
+                me = client.Players.Find(p => p != null && p.id == client.MyId);
+                there = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == nine.scene && client.RoomLevel == nine.scene && me != null && me.level == nine.scene;
+                var d = FindAnyObjectByType<CarrierDemoInput>();
+                if (there && d != null && d != oldDemo) break;
+                yield return null;
+            }
+            yield return new WaitForSeconds(1f);
+            string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            Log($"  moved to the {nine.name} from the pause menu: started {moving}; now in '{scene}', connected {CoopClient.Active}, " +
+                $"the server's room '{client.RoomLevel}', its roster has me at level '{me?.level}' (shown as the {(me != null ? StarSystems.NameOfLevel(me.level) : "?")})");
+            Log($"  the frigate {PlayerFrigate.Flying} (was {frigate0}), captain {Captain.Index} (was {captain0})");
+            results.Add(("moved to the Nine Hells mid-game while connected: the game there, and the server has me in it", moving && there && CoopClient.Active && scene == nine.scene));
+            results.Add(("the frigate and captain go with it", PlayerFrigate.Flying == frigate0 && Captain.Index == captain0));
+            CoopClient.Disconnect();
+            yield return new WaitForSeconds(0.5f);
         }
     }
 }

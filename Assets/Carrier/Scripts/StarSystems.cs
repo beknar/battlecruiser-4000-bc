@@ -87,6 +87,42 @@ namespace CarrierGame
             return true;
         }
 
+        /// <summary>A level as the players know it: the system's name for its scene ("NineHells"
+        /// is the Nine Hells), or the level as it is when it isn't a system's.</summary>
+        public static string NameOfLevel(string level)
+        {
+            var s = Find(level);
+            return s != null ? s.name : level ?? "";
+        }
+
+        /// <summary>The system after (dir +1) or before (-1) `from` in All, skipping those
+        /// `available` says no to (null: every one); `from` itself when there is no other.</summary>
+        public static Info Step(Info from, int dir, System.Func<Info, bool> available = null)
+        {
+            int at = System.Array.IndexOf(All, from);
+            if (at < 0) at = 0;
+            int step = dir < 0 ? -1 : 1;
+            for (int i = 1; i < All.Length; i++)
+            {
+                var s = All[((at + step * i) % All.Length + All.Length) % All.Length];
+                if (available == null || available(s)) return s;
+            }
+            return from;
+        }
+
+        /// <summary>Move the game to another system in the middle of it (the pause menu's Star
+        /// system, the co-op panel's Join them): the choice kept for next time (not in an
+        /// automated run, which mustn't change the player's own), this system saved, and its
+        /// scene opened. The frigate and captain go with it (FrigateChoice and Captain are
+        /// statics), and a co-op connection outlives the load and tells the server the new level
+        /// (CoopClient.OnLevel). False if it isn't this build's, or is this level already.</summary>
+        public static bool MoveTo(Info s)
+        {
+            if (!Available(s) || s.scene == SceneManager.GetActiveScene().name) return false;
+            if (!LaunchArgs.Automated) Keep(s);
+            return Open(s);
+        }
+
         /// <summary>What a system's save file is called (the Testing System's is the one it always was).</summary>
         public static string SaveName(Info s) => s == null || s.id == "testing" ? "industry_save.json" : $"industry_save_{s.id}.json";
 

@@ -482,6 +482,11 @@ class Runner:
         report = d / "systemtest.txt"
         lines = report.read_text(encoding="utf-8", errors="replace").splitlines() if report.exists() else []
         self.selftest_result(st, "selftest_coop.txt", lines)
+        # the game's last step moves it to the Nine Hells while connected: the server's own log
+        # must have the player there too
+        srv = (d / "server.log").read_text(errors="replace") if (d / "server.log").exists() else ""
+        if "Tester is in 'NineHells'" not in srv:
+            st.fail(f"the server never had Tester in 'NineHells' after the move (see {d / 'server.log'})")
 
     def aibot(self, st):
         """The AI wingman: the Star System build as a co-op bot (-coopbot, no window), and a test

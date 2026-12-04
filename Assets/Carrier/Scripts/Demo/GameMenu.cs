@@ -10,7 +10,9 @@ namespace CarrierGame.Demo
     /// Resume, Restart (the level from the beginning), Sound on/off, Music on/off, the song playing
     /// (left/right, or click its &lt; or &gt; side, for the one before or the next), the HUD's settings (its size:
     /// left/right, or click the &lt; or &gt; side of the row; the bridge officers' cards shown or
-    /// text only), Paint the ship (the start menu's
+    /// text only), Star system (another of the systems in this build, chosen with Enter or
+    /// left/right, asks first, since each system keeps its own hold, credits and parts, then
+    /// takes the game there: frigate, captain and any co-op connection with it), Paint the ship (the start menu's
     /// Customise step, for the ship being flown), and Quit. Restart and Quit ask for a
     /// second press to make sure. The captain, chosen on the start menu, is shown but can't be
     /// changed once the game has started. Mouse (hover and click), keyboard (up/down or W/S,
@@ -34,10 +36,10 @@ namespace CarrierGame.Demo
         // and kept for the game: its crew, parts and hold go with it)
         // (nor the captain: she is chosen on the start menu too, and stays for the game)
         // (the ship's paint can be changed, though: Paint opens the start menu's Customise step for it)
-        enum Item { Resume, Restart, Sound, Music, Song, Coop, Paint, HudCaptain, HudSize, HudFleet, HudOfficers, Voice, Microphone, WingmanVoice, BridgeVoice, Quit }
+        enum Item { Resume, Restart, Sound, Music, Song, StarSystem, Coop, Paint, HudCaptain, HudSize, HudFleet, HudOfficers, Voice, Microphone, WingmanVoice, BridgeVoice, Quit }
         // (the microphone's line only where one can be chosen, or the browser's default said: the
         // web, and Windows and Linux, where a device of one's own is heard by Vosk)
-        static readonly Item[] Items = new[] { Item.Resume, Item.Restart, Item.Sound, Item.Music, Item.Song, Item.Coop, Item.Paint, Item.HudCaptain, Item.HudSize, Item.HudFleet, Item.HudOfficers, Item.Voice, Item.Microphone, Item.WingmanVoice, Item.BridgeVoice, Item.Quit }
+        static readonly Item[] Items = new[] { Item.Resume, Item.Restart, Item.Sound, Item.Music, Item.Song, Item.StarSystem, Item.Coop, Item.Paint, Item.HudCaptain, Item.HudSize, Item.HudFleet, Item.HudOfficers, Item.Voice, Item.Microphone, Item.WingmanVoice, Item.BridgeVoice, Item.Quit }
             .Where(i => i != Item.Microphone || VoiceInput.MicMenu).ToArray();
 
         int selected;
@@ -92,6 +94,7 @@ namespace CarrierGame.Demo
                 case Item.Sound: return SoundFX.Muted ? "Sound: off" : "Sound: on";
                 case Item.Music: return MusicDirector.On ? "Music: on" : "Music: off";
                 case Item.Song: return MusicDirector.On && MusicDirector.NowPlaying.Length > 0 ? $"Song:  <   {MusicDirector.NowPlaying}   >" : "Song:  <   (music off)   >";
+                case Item.StarSystem: return SystemLabel();
                 case Item.Coop: return CoopClient.Active ? $"Co-op: {CoopClient.Instance.Players.Count} playing" : "Co-op: join a game";
                 case Item.Paint: return "Paint the ship";
                 case Item.HudCaptain: return HudSettings.ShowCaptain ? "HUD: the captain shown" : "HUD: the captain hidden";
@@ -110,6 +113,7 @@ namespace CarrierGame.Demo
         {
             selected = index;
             var it = Items[index];
+            if (it == Item.StarSystem) { ChooseSystem(); return; }
             if ((it == Item.Restart || it == Item.Quit) && !(confirming == it && Time.unscaledTime < confirmUntil))
             {
                 confirming = it;
@@ -147,6 +151,51 @@ namespace CarrierGame.Demo
         }
 
         public void Restart() => ReloadLevel();
+
+        // ---- the star system: the one chosen to go to (asked about while confirming is StarSystem)
+        StarSystems.Info pendingSystem;
+
+        /// <summary>Another system chosen, and the row asking whether to go there.</summary>
+        bool SystemAsking => confirming == Item.StarSystem && Time.unscaledTime < confirmUntil
+                             && pendingSystem != null && pendingSystem != StarSystems.Current;
+
+        static bool OtherSystems => StarSystems.Step(StarSystems.Current, +1, StarSystems.Available) != StarSystems.Current;
+
+        string SystemLabel()
+        {
+            if (SystemAsking) return $"Move to the {pendingSystem.name}? Your hold, credits and parts there are that system's save. Press again to go";
+            string here = StarSystems.Current.name;
+            return OtherSystems ? $"Star system:  <   {here}   >" : $"Star system: {here}";
+        }
+
+        /// <summary>The system before (-1) or after (+1) the one shown: another asks first; back
+        /// at this one, nothing to ask.</summary>
+        void StepSystem(int dir)
+        {
+            var here = StarSystems.Current;
+            pendingSystem = StarSystems.Step(SystemAsking ? pendingSystem : here, dir, StarSystems.Available);
+            if (pendingSystem == here) { confirming = null; return; }
+            confirming = Item.StarSystem;
+            confirmUntil = Time.unscaledTime + 8f;   // (longer than Restart's: there is more to read)
+        }
+
+        /// <summary>Enter (A, a click) on the row: asked already, go; else the next system, and ask.</summary>
+        void ChooseSystem()
+        {
+            if (SystemAsking) { var to = pendingSystem; confirming = null; ChangeSystem(to); }
+            else StepSystem(+1);
+        }
+
+        /// <summary>Take the game to another star system now (the pause menu's Star system, once
+        /// confirmed; the co-op self-test calls it too): the menu closed (and the game unpaused),
+        /// the choice kept and the system's scene opened (StarSystems.MoveTo). False if that
+        /// system isn't in this build or is this one.</summary>
+        public static bool ChangeSystem(StarSystems.Info s)
+        {
+            var menu = FindAnyObjectByType<GameMenu>();
+            if (menu != null) menu.Close();
+            return StarSystems.MoveTo(s);
+        }
 
         /// <summary>Start the level again from the beginning.</summary>
         public static void ReloadLevel()
@@ -223,6 +272,11 @@ namespace CarrierGame.Demo
                     if (k.leftArrowKey.wasPressedThisFrame || k.aKey.wasPressedThisFrame) VoiceInput.StepMic(-1);
                     if (k.rightArrowKey.wasPressedThisFrame || k.dKey.wasPressedThisFrame) VoiceInput.StepMic(+1);
                 }
+                if (Items[selected] == Item.StarSystem)
+                {
+                    if (k.leftArrowKey.wasPressedThisFrame || k.aKey.wasPressedThisFrame) StepSystem(-1);
+                    if (k.rightArrowKey.wasPressedThisFrame || k.dKey.wasPressedThisFrame) StepSystem(+1);
+                }
                 if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) { Activate(selected); return; }
             }
             if (pad != null)
@@ -245,6 +299,11 @@ namespace CarrierGame.Demo
                     if (pad.dpad.left.wasPressedThisFrame) VoiceInput.StepMic(-1);
                     if (pad.dpad.right.wasPressedThisFrame) VoiceInput.StepMic(+1);
                 }
+                if (Items[selected] == Item.StarSystem)
+                {
+                    if (pad.dpad.left.wasPressedThisFrame) StepSystem(-1);
+                    if (pad.dpad.right.wasPressedThisFrame) StepSystem(+1);
+                }
                 // the left stick steps through the items, repeating while held
                 float y = pad.leftStick.y.ReadValue();
                 if (Mathf.Abs(y) < 0.4f) stickRepeat = 0f;
@@ -265,6 +324,13 @@ namespace CarrierGame.Demo
                     {
                         if (mouse.delta.ReadValue().sqrMagnitude > 0.01f && selected != i) { selected = i; confirming = null; }
                         if (!mouse.leftButton.wasPressedThisFrame) continue;
+                        // the star system: asked already, a click goes; else its < or > side
+                        if (Items[i] == Item.StarSystem && !SystemAsking)
+                        {
+                            selected = i;
+                            StepSystem(gui.x < itemRects[i].center.x ? -1 : +1);
+                            return;
+                        }
                         // the HUD size: the < side of the row smaller, the > side bigger; the song:
                         // the < side the one before, the > side the next
                         if (Items[i] == Item.HudSize || Items[i] == Item.Song || Items[i] == Item.Microphone)
@@ -337,7 +403,11 @@ namespace CarrierGame.Demo
                 var it = Items[i];
                 string text = Label(it);
                 if (confirming == it && Time.unscaledTime < confirmUntil) text = $"<color=#ffc04d>{text}</color>";
-                GUI.Label(r, text, Hud.Text(19, sel, TextAnchor.MiddleCenter));
+                // (the star system's question is long: smaller, on two lines)
+                var style = it == Item.StarSystem && SystemAsking
+                    ? new GUIStyle(Hud.Text(13, sel, TextAnchor.MiddleCenter)) { wordWrap = true }
+                    : Hud.Text(19, sel, TextAnchor.MiddleCenter);
+                GUI.Label(r, text, style);
                 y += rowH;
             }
             // the captain (chosen on the start menu: hers for the whole game)

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace CarrierGame.Demo
 {
@@ -12,7 +13,10 @@ namespace CarrierGame.Demo
     /// menu (Co-op). While connected, a small panel at the top of the screen lists the players,
     /// who is hosting, and the connection's round trip. The panel, opened while connected, lists
     /// the AI wingmen with RENAME: the new name goes out as an order on the comms ("Wingman, your
-    /// name is Ace"), which the wingman takes from its leader or the host.
+    /// name is Ace"), which the wingman takes from its leader or the host. When the others (the
+    /// players, or the AI wingman) are all in another star system, the panel offers to join them
+    /// there ("Join them in the Nine Hells": StarSystems.MoveTo), and stays open while it does
+    /// (it closes itself once connected otherwise). The roster names the systems, not their scenes.
     ///
     /// Started with -connect &lt;address:port&gt; [-name &lt;name&gt;] (or in a web page with
     /// ?server=&lt;address:port&gt;&amp;name=...), the game connects at once without asking.
@@ -156,8 +160,10 @@ namespace CarrierGame.Demo
         void Update()
         {
             if (!IsOpen) return;
-            // connected: off it goes
-            if (CoopClient.Active && Time.unscaledTime - openedAt > 0.2f && !showingConnected) { showingConnected = true; closeAt = Time.unscaledTime + 1.2f; }
+            // connected: off it goes (but not while it offers to join the others elsewhere)
+            var join = JoinOfferNow();
+            if (join != null) showingConnected = false;
+            else if (CoopClient.Active && Time.unscaledTime - openedAt > 0.2f && !showingConnected) { showingConnected = true; closeAt = Time.unscaledTime + 1.2f; }
             if (showingConnected && Time.unscaledTime >= closeAt) { showingConnected = false; Close(); return; }
             var k = Keyboard.current;
             if (k != null)
@@ -166,9 +172,43 @@ namespace CarrierGame.Demo
                 bool enter = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
                 if (enter && !CoopClient.Active) Connect();
                 else if (enter && renameId != 0) SendRename();
+                else if (enter && join != null) { Join(join); return; }
             }
             var pad = Gamepad.current;
             if (pad != null && (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) Close();
+            else if (pad != null && pad.buttonSouth.wasPressedThisFrame && join != null && renameId == 0) Join(join);
+        }
+
+        /// <summary>The system to offer to join: where the others in the game are, when none of
+        /// them is in `myLevel` (the most of them, if they are in more than one; one `available`
+        /// says this build hasn't is never offered). Null when there are no others, someone is
+        /// here, or they are somewhere that isn't a star system.</summary>
+        internal static StarSystems.Info JoinOffer(IEnumerable<CoopPlayer> players, int myId, string myLevel, System.Func<StarSystems.Info, bool> available = null)
+        {
+            var others = (players ?? Enumerable.Empty<CoopPlayer>()).Where(p => p != null && p.id != myId).ToList();
+            if (others.Count == 0 || others.Any(p => p.level == myLevel)) return null;
+            foreach (var g in others.GroupBy(p => p.level ?? "").OrderByDescending(g => g.Count()))
+            {
+                var s = StarSystems.Find(g.Key);
+                if (s != null && s.scene != myLevel && (available == null || available(s))) return s;
+            }
+            return null;
+        }
+
+        /// <summary>The join offered now (connected, and the others elsewhere), or null.</summary>
+        static StarSystems.Info JoinOfferNow()
+        {
+            var c = CoopClient.Instance;
+            if (!CoopClient.Active || c == null) return null;
+            return JoinOffer(c.Players, c.MyId, SceneManager.GetActiveScene().name, StarSystems.Available);
+        }
+
+        /// <summary>Off to the others' system (the connection goes too, and says where I am now).</summary>
+        void Join(StarSystems.Info s)
+        {
+            Close();
+            Debug.Log($"[Co-op] joining the others in the {s.name}");
+            StarSystems.MoveTo(s);
         }
 
         bool showingConnected;
@@ -214,6 +254,9 @@ namespace CarrierGame.Demo
             var wingmen = Wingmen(CoopClient.Instance);
             if (!wingmen.Any(p => p.id == renameId)) renameId = 0;
             if (wingmen.Count > 0) h += 30f * s + wingmen.Count * row + (renameNote.Length > 0 ? 20f * s : 0f);
+            // (the others all in another system: a button to join them there)
+            var join = JoinOfferNow();
+            if (join != null) h += 52f * s;
             panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
             Hud.Fill(panel, new Color(0.03f, 0.05f, 0.1f, 0.96f));
             Hud.Fill(new Rect(panel.x, panel.y, w, Mathf.Max(2f, 3f * s)), new Color(1f, 0.72f, 0.3f));
@@ -302,6 +345,11 @@ namespace CarrierGame.Demo
             var button = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(18 * s), fontStyle = FontStyle.Bold };
             float bw = (w - pad * 3f) * 0.5f, bh = 44f * s;
             bool connected = CoopClient.Active;
+            if (join != null)
+            {
+                if (GUI.Button(new Rect(panel.x + pad, y, w - pad * 2f, bh), JoinLabel(join), button)) { Join(join); return; }
+                y += 52f * s;
+            }
             if (GUI.Button(new Rect(panel.x + pad, y, bw, bh), connected ? "Back to the game" : "Play solo", button)) Close();
             string right = connected ? "Disconnect" : client != null && client.Connecting ? "Cancel" : "Connect";
             if (GUI.Button(new Rect(panel.x + pad * 2f + bw, y, bw, bh), right, button))
@@ -309,7 +357,22 @@ namespace CarrierGame.Demo
                 if (connected || (client != null && client.Connecting)) CoopClient.Disconnect();
                 else Connect();
             }
-            GUI.Label(new Rect(panel.x, panel.yMax - pad - 16f * s, w, 18f * s), "Enter connect   Esc play solo", Hud.Text(12, false, TextAnchor.MiddleCenter));
+            string hint = !connected ? "Enter connect   Esc play solo" : join != null ? "Enter join them   Esc back to the game" : "Esc back to the game";
+            GUI.Label(new Rect(panel.x, panel.yMax - pad - 16f * s, w, 18f * s), hint, Hud.Text(12, false, TextAnchor.MiddleCenter));
+        }
+
+        /// <summary>The join button's words ("Join them in the Nine Hells").</summary>
+        internal static string JoinLabel(StarSystems.Info s) => $"Join them in the {s.name}";
+
+        /// <summary>A player's line in the roster: the name (mine in green), "host" for the host of
+        /// my level, and the system they are in when it isn't mine (its name, not its scene).</summary>
+        internal static string RosterLine(CoopPlayer p, int myId, int hostId, string roomLevel)
+        {
+            bool here = p.level == roomLevel;
+            string tag = p.id == hostId && here ? " <color=#ffc070>host</color>" : "";
+            string where = here ? "" : $" <color=#9aa4b0>({StarSystems.NameOfLevel(p.level)})</color>";
+            string who = p.id == myId ? $"<color=#7ee08a>{p.name}</color>" : p.name;
+            return $"{who}{tag}{where}";
         }
 
         /// <summary>Who is playing, at the top of the screen.</summary>
@@ -322,14 +385,7 @@ namespace CarrierGame.Demo
             sb.Append($"<b>CO-OP</b>  <color=#9aa4b0>{c.Players.Count}/{c.MaxPlayers} players   {c.Rtt * 1000.0:F0} ms</color>");
             int scaledFor = CoopWorld.Instance != null ? CoopWorld.Instance.ScaledFor : 1;
             if (scaledFor > 1) sb.Append($"\n<color=#ff9a6a>Enemies x{CoopScaling.Toughness(scaledFor):0.#} tough, x{CoopScaling.Firepower(scaledFor):0.##} firepower</color>");
-            foreach (var p in c.Players)
-            {
-                bool here = p.level == c.RoomLevel;
-                string tag = p.id == c.HostId && here ? " <color=#ffc070>host</color>" : "";
-                string where = here ? "" : $" <color=#9aa4b0>({p.level})</color>";
-                string who = p.id == c.MyId ? $"<color=#7ee08a>{p.name}</color>" : p.name;
-                sb.Append($"\n{who}{tag}{where}");
-            }
+            foreach (var p in c.Players) sb.Append("\n").Append(RosterLine(p, c.MyId, c.HostId, c.RoomLevel));
             var content = new GUIContent(sb.ToString());
             var size = st.CalcSize(content);
             float pad = 8f * s;

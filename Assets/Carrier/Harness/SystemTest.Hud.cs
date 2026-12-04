@@ -258,6 +258,9 @@ namespace CarrierGame.Demo
             yield return Key(kb, UnityEngine.InputSystem.Key.Escape);
             yield return new WaitForSeconds(0.3f);
 
+            // ---- the ORDERS list: F1, "?", the pause menu's Orders (SystemTest.Orders)
+            yield return OrdersTest(kb, mouse, results);
+
             // every captain on the console
             for (int i = 0; i < Captain.Roster.Length; i++)
             {

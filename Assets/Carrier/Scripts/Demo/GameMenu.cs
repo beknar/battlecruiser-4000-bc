@@ -8,7 +8,8 @@ namespace CarrierGame.Demo
     /// <summary>
     /// The pause menu: Esc on the keyboard, Start on the pad. The game stops while it is open.
     /// Resume, Restart (the level from the beginning), Sound on/off, Music on/off, the song playing
-    /// (left/right, or click its &lt; or &gt; side, for the one before or the next), the HUD's settings (its size:
+    /// (left/right, or click its &lt; or &gt; side, for the one before or the next), Orders (the
+    /// ORDERS list, OrdersPanel: back to this menu when it closes), the HUD's settings (its size:
     /// left/right, or click the &lt; or &gt; side of the row; the bridge officers' cards shown or
     /// text only), Star system (another of the systems in this build, chosen with Enter or
     /// left/right, asks first, since each system keeps its own hold, credits and parts, then
@@ -24,22 +25,22 @@ namespace CarrierGame.Demo
         /// <summary>The pause menu is up, or the co-op panel, the start menu or the comms line
         /// (CoopChat) being typed into (which also take the keys and mouse): the game itself takes no input.</summary>
         public static bool IsOpen => open || InputFocus.Has(InputFocus.Panel.CoopPanel) || InputFocus.Has(InputFocus.Panel.StartMenu)
-                                     || InputFocus.Has(InputFocus.Panel.Chat);
+                                     || InputFocus.Has(InputFocus.Panel.Chat) || OrdersPanel.IsOpen;
         static bool open => InputFocus.Has(InputFocus.Panel.PauseMenu);
         bool paused;
         int openedFrame = -10;
         /// <summary>Closed this frame or the last (so the key that closed it isn't also read by the game).</summary>
         public static bool JustClosed => InputFocus.JustReleased(InputFocus.Panel.PauseMenu) || InputFocus.JustReleased(InputFocus.Panel.StartMenu)
-                                         || InputFocus.JustReleased(InputFocus.Panel.Chat);
+                                         || InputFocus.JustReleased(InputFocus.Panel.Chat) || OrdersPanel.JustClosed;
 
         // (no frigate here: the frigate is chosen at the start of the game, on the start menu,
         // and kept for the game: its crew, parts and hold go with it)
         // (nor the captain: she is chosen on the start menu too, and stays for the game)
         // (the ship's paint can be changed, though: Paint opens the start menu's Customise step for it)
-        enum Item { Resume, Restart, Sound, Music, Song, StarSystem, Coop, Paint, HudCaptain, HudSize, HudFleet, HudOfficers, Voice, Microphone, WingmanVoice, BridgeVoice, Quit }
+        enum Item { Resume, Restart, Sound, Music, Song, StarSystem, Orders, Coop, Paint, HudCaptain, HudSize, HudFleet, HudOfficers, Voice, Microphone, WingmanVoice, BridgeVoice, Quit }
         // (the microphone's line only where one can be chosen, or the browser's default said: the
         // web, and Windows and Linux, where a device of one's own is heard by Vosk)
-        static readonly Item[] Items = new[] { Item.Resume, Item.Restart, Item.Sound, Item.Music, Item.Song, Item.StarSystem, Item.Coop, Item.Paint, Item.HudCaptain, Item.HudSize, Item.HudFleet, Item.HudOfficers, Item.Voice, Item.Microphone, Item.WingmanVoice, Item.BridgeVoice, Item.Quit }
+        static readonly Item[] Items = new[] { Item.Resume, Item.Restart, Item.Sound, Item.Music, Item.Song, Item.StarSystem, Item.Orders, Item.Coop, Item.Paint, Item.HudCaptain, Item.HudSize, Item.HudFleet, Item.HudOfficers, Item.Voice, Item.Microphone, Item.WingmanVoice, Item.BridgeVoice, Item.Quit }
             .Where(i => i != Item.Microphone || VoiceInput.MicMenu).ToArray();
 
         int selected;
@@ -95,6 +96,7 @@ namespace CarrierGame.Demo
                 case Item.Music: return MusicDirector.On ? "Music: on" : "Music: off";
                 case Item.Song: return MusicDirector.On && MusicDirector.NowPlaying.Length > 0 ? $"Song:  <   {MusicDirector.NowPlaying}   >" : "Song:  <   (music off)   >";
                 case Item.StarSystem: return SystemLabel();
+                case Item.Orders: return "Orders (F1)";
                 case Item.Coop: return CoopClient.Active ? $"Co-op: {CoopClient.Instance.Players.Count} playing" : "Co-op: join a game";
                 case Item.Paint: return "Paint the ship";
                 case Item.HudCaptain: return HudSettings.ShowCaptain ? "HUD: the captain shown" : "HUD: the captain hidden";
@@ -135,6 +137,10 @@ namespace CarrierGame.Demo
                 case Item.Sound: SoundFX.Muted = !SoundFX.Muted; break;
                 case Item.Music: MusicDirector.Toggle(); return;
                 case Item.Song: MusicDirector.Next(); return;
+                case Item.Orders:
+                    Close();
+                    OrdersPanel.Open(true);
+                    break;
                 case Item.Coop:
                     Close();
                     var coop = FindAnyObjectByType<CoopMenu>();

@@ -57,6 +57,8 @@ namespace CarrierGame.Demo
             go.AddComponent<ShipConsole>().demo = demo;
             // the bridge officers' cards, above the console, as they speak
             go.AddComponent<OfficerCard>();
+            // the ORDERS list (F1, the pause menu's Orders, the crew's "help")
+            go.AddComponent<OrdersPanel>();
             // the modes of play: their menu, and the combat mode's
             go.AddComponent<ModeMenu>();
             go.AddComponent<AutoFly>().demo = demo;
@@ -227,6 +229,7 @@ namespace CarrierGame.Demo
                 if (demo.Warp != null && Modes.Current != ModeOfPlay.Navigation) K("M", "system map");
                 if (PlanetLanding.Instance != null) K("K", Docking.Instance != null ? "land / take off, dock / undock" : "land / take off (in orbit)");
                 if (BridgeCrew.Aboard) K("Enter", "orders to the bridge crew (\"Bridge, help\")");
+                K("F1", "orders: every order you can give, with examples");
                 K("H", "hide help");
                 K("+ / -", "text size");
                 K("N", "sound");

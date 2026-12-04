@@ -1980,7 +1980,21 @@ and talk go on the channel. Whoever takes it says so: her card, or the wingman's
   what the crew is doing, and so does steering or moving the throttle: the helm says "You have
   the helm."
 - **Anything else** gets "say again", and a station called with nothing more answers ("Helm
-  here."). `Bridge, help` lists the orders on the comms line.
+  here."). `Bridge, help` lists the orders on the comms line and puts up the ORDERS list.
+- **The ORDERS list** (`OrdersPanel`): every order you can give, by who takes it, with an example
+  of each as it is typed. The five stations, each with her officer and the words that call her
+  (`Helm, warp to Gilgal`), what any station takes (`Bridge, belay that`, several in a line),
+  and the [AI wingman](#co-op-comms-and-ai-wingman)'s orders, called by its name in your co-op
+  game (`Wingman, salvage`; outside co-op they're listed for when you're in one). It's made from
+  the parsers' own tables (`BridgeOrders.Help` and `CoopBot.Help`), so it lists what they
+  understand. At the top it says how to give them: typed (Enter opens the order line), and
+  spoken where Voice commands are on; where they can't be (a browser that can't listen, or a
+  page that isn't https) it says orders are typed only. Open it with **F1** or **?**
+  (Shift+/), the pause menu's **Orders**, or `Bridge, help`; scroll it with the wheel, ↑/↓ or
+  W/S, Page Up/Down, Home/End, or the pad's sticks, D-pad and LB/RB; close it with Esc, F1 or B
+  (from the pause menu, back to the menu). The game stops while it is up, as for the pause menu,
+  but not in co-op. IMGUI, so the same on Windows, Linux and the web (where the browser may keep
+  F1 for its own help: then **?** opens it).
 - **The pause menu** (each kept for next time):
   - **Bridge crew voice** on or off (on by default): off, the answers aren't spoken.
   - **Bridge officers** shown or text only: the officers' cards, or their answers as text.
@@ -1994,7 +2008,8 @@ and talk go on the channel. Whoever takes it says so: her card, or the wingman's
   target, "we're already at ...") are the live voice's. Run the tool again after changing
   `bridge_replies.json`, and `--check` after.
 
-Tests: `BridgeOrdersTests` and `CrewVoiceTests` (EditMode: who an order is for, spoken words to
+Tests: `BridgeOrdersTests`, `OrdersPanelTests` (every example in the ORDERS list read as the order
+and station it's listed under, every station and help order in it) and `CrewVoiceTests` (EditMode: who an order is for, spoken words to
 the right station with their mishearings put right, the crew first and then the wingman, the
 grammar, her face for each answer, and an answer on her card or as text, never both; `salvage my
 target` and `salvage it` read as the lock, and the co-op rule for an order to nobody);
@@ -2039,6 +2054,7 @@ menu (only the pause menu stops it).
 | Orbit camera / zoom (with a station's screen up, or the pointer over a mode's menu, the wheel chooses in its list instead) | Right-drag / mouse wheel | Right stick / Back + D-pad ← → |
 | Orders to the [bridge crew](#the-bridge-crew), on the comms line (`Helm, dock`), or spoken (with Voice commands on) | Enter, or hold ` (or the mouse's back button) | |
 | Help / text size | H / + − | Back / Back + D-pad ↑↓ |
+| The ORDERS list: every order to the crew and the wingman, with examples | F1 or ? | (pause menu: Orders) |
 | Sound on/off | N | (pause menu) |
 | Next song (the music on or off, and the song before: the pause menu) | Shift+N | (pause menu) |
 | Pause menu: resume, restart, sound, co-op, the HUD, quit | Esc or P | Start |
@@ -2535,7 +2551,7 @@ every bot. Politeness is left off an order: `Wingman, can you mine some asteroid
 | `status` | Reports its hull, shield, missiles, hold, credits, what it is doing and where it is. |
 | `chat on`, `chat off`, `chat pause`, `chat resume` | Switches its chat mode (see below) to `llm`, `personality`, `paused`, or back to the mode before the pause. Only its leader or the game's host may switch it. If it has neither, anyone may. `chat mode?` says the mode. |
 | `your name is <name>` | Renames it: it asks the server for the name and answers in it ("Ace: Ace it is. Orders by my new name: "Ace, help"."), and from then on answers only to it. `call yourself <name>`, `rename to <name>`, `rename yourself <name>` and `change your name to <name>` do the same. Only its leader or the game's host may, as with the chat mode. The server refuses a name another player has (whatever its capitals), `all ships`, `everyone` or `wingmen`, or one starting with a greeting word (`hey`, `hi`, `ok`, `okay`, `oi`, `right`), and it says why. It keeps the name for its next start, stored under the name it was launched with (as its chat mode is), and a kept name wins over `-name`. On a server too old to rename it says so after 6 s. |
-| `help` | Lists these orders. |
+| `help` | Lists these orders, in one message (made from `CoopBot.Help`, the table the [ORDERS list](#the-bridge-crew) shows with an example of each; should the list outgrow a message, the rest are left to the ORDERS list, and it says so). |
 
 **Ore between ships.** Ore goes from a player's hold to an AI wingman's and back, by the orders
 above, or with G on a mineral in the mining mode's menu (Tab), which hands all of it to the
@@ -2880,6 +2896,8 @@ so servers need rebuilding (above).
   - At Corsair Haven the station's guns go for the bot's ship, and the hits reach it.
   - With the bot in the level, it checks that the enemies are scaled for two players: their
     hull is tougher, and an enemy's shot fires at the stronger damage.
+  - The ORDERS list opens with F1 (the game not stopped, in co-op), scrolls and closes, and "?"
+    and Esc do the same (in the browser too, with `Tools/WebTest/cooptest.sh`).
   - Then it leaves, checking the game carries on alone and the enemies are back to normal.
   - Last (not on the web), it connects again and moves to the Nine Hells the way the pause
     menu's Star system does, checking that it arrives with the same frigate and captain, still
@@ -3097,7 +3115,10 @@ Each part can also be run alone:
     - the ship lost and respawned;
   - she talks with each message and blinks;
   - the captain can't be changed in the pause menu (neither by clicking her portrait nor by
-    key), and a click on the HUD size row's < side makes the HUD smaller, on its > side bigger.
+    key), and a click on the HUD size row's < side makes the HUD smaller, on its > side bigger;
+  - the ORDERS list opens with F1 (the game stopped), Page Down and End scroll it, F1 closes it;
+    "?" opens it and Esc closes it without the pause menu coming up; and the pause menu's Orders
+    opens it, Esc going back to the menu.
 
   The test pictures each captain, then puts the player's own choice back.
   Add `-orbittest` (or `?orbittest` on the web) to test the orbits. It runs a week of them in

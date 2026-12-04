@@ -94,7 +94,7 @@ namespace CarrierGame.Tests
             Assert.That(bot.Command("salvage the wrecks and sell", 2), Is.EqualTo("not ready yet"), "salvaging (it sells when full)");
             Assert.That(bot.Command("give me the parts", 2), Is.EqualTo("not ready yet"));
             Assert.That(bot.Command("help", 0), Does.Contain("salvage").And.Contain("the parts"), "the help lists them");
-            Assert.That(WingmanReplies.Get("help").Length + "Wingman: ".Length, Is.LessThanOrEqualTo(CoopChat.MaxLength), "the help fits one message");
+            Assert.That(CoopBot.HelpReply.Length + "Wingman: ".Length, Is.LessThanOrEqualTo(CoopChat.MaxLength), "the help fits one message");
             Assert.That(bot.Orders, Is.Zero);
             Assert.That(bot.Pending, Is.Zero);
         }

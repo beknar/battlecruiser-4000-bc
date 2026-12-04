@@ -4,7 +4,7 @@ namespace CarrierGame.Demo
 {
     /// <summary>
     /// Who has the keys, mouse and pad: the game, or one panel over it (the start menu, the pause
-    /// menu, the co-op panel, the system map, an industrial site's screen or the comms line being typed into). Only one panel holds them at a time. A panel that has just
+    /// menu, the co-op panel, the system map, an industrial site's screen, the comms line being typed into or the ORDERS list). Only one panel holds them at a time. A panel that has just
     /// let go still counts for that frame and the next, so the key that closed it isn't also read
     /// by the game.
     /// </summary>
@@ -12,7 +12,7 @@ namespace CarrierGame.Demo
     {
         /// <summary>(ModeMenu: a mode's menu, over a game that goes on: the ship is still flown,
         /// bar the keys the list takes.)</summary>
-        public enum Panel { None, PauseMenu, CoopPanel, SystemMap, StartMenu, Industry, Chat, ModeMenu }
+        public enum Panel { None, PauseMenu, CoopPanel, SystemMap, StartMenu, Industry, Chat, ModeMenu, Orders }
 
         /// <summary>The panel that has the input (None: the game has it).</summary>
         public static Panel Holder { get; private set; }

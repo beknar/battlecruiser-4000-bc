@@ -544,7 +544,9 @@ namespace CarrierGame.Demo
                 case "help":
                     foreach (Station s in Enum.GetValues(typeof(Station))) CoopChat.ShowLocal(BridgeOrders.HelpLine(s));
                     CoopChat.ShowLocal(BridgeOrders.HelpAll);
-                    Notices.Post("The bridge crew's orders are on the comms line");
+                    // (and the whole list, with the wingman's, on screen: OrdersPanel)
+                    OrdersPanel.Open();
+                    Notices.Post("The bridge crew's orders are on the comms line (F1: the ORDERS list)");
                     return Result.Done;
             }
             return Fail(o, "that isn't an order I know");

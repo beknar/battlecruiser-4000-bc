@@ -1000,6 +1000,73 @@ namespace CarrierGame.Demo
             return SalvageLockRx.IsMatch(name) ? SalvageLocked : name;
         }
 
+        // ---------------------------------------------------------------- the help
+
+        /// <summary>One of the wingman's orders as its help shows it ("warp to &lt;place&gt;"), an
+        /// example of it said in full, and what ParseOrder reads the example as (the ORDERS panel
+        /// lists these; CoopChatTests reads every example).</summary>
+        public struct HelpItem
+        {
+            public string say, example, kind, arg;
+            public HelpItem(string say, string example, string kind, string arg = "")
+            {
+                this.say = say;
+                this.example = example;
+                this.kind = kind;
+                this.arg = arg;
+            }
+        }
+
+        /// <summary>The wingman's orders, in the order its help says them.</summary>
+        public static readonly HelpItem[] Help =
+        {
+            new HelpItem("follow me / <name>", "follow me", "follow"),
+            new HelpItem("defend me", "defend me", "defend"),
+            new HelpItem("hold", "hold", "hold"),
+            new HelpItem("attack <target>", "attack the Skink", "attack", "Skink"),
+            new HelpItem("attack my target", "attack my target", "assist"),
+            new HelpItem("warp to <place>", "warp to Thalassa Highport", "goto", "Thalassa Highport"),
+            new HelpItem("dock", "dock", "dock"),
+            new HelpItem("mine [<ore>] [at <field>]", "mine platinum at Outer Drift", "mine", "platinum at Outer Drift"),
+            new HelpItem("sell", "sell", "sell"),
+            new HelpItem("salvage", "salvage", "salvage"),
+            new HelpItem("salvage my target", "salvage my target", "salvage", SalvageLocked),
+            new HelpItem("cargo", "cargo", "cargo"),
+            new HelpItem("give [N] credits", "give me 500 credits", "give", "500"),
+            new HelpItem("give me [N t of] your ore / <mineral> / the parts", "give me 100 t of iron", "giveore", "100 Iron"),
+            new HelpItem("take my ore", "take my ore", "take", "all ore"),
+            new HelpItem("where are you", "where are you", "where"),
+            new HelpItem("status", "status", "status"),
+            new HelpItem("your name is <name>", "your name is Viper", "rename", "Viper"),
+            new HelpItem("chat on|off|pause|resume", "chat off", "chat", "off"),
+        };
+
+        /// <summary>The help's last words: several orders at once.</summary>
+        public const string HelpSeveral = "Several: \"warp to Heaven, then dock\".";
+
+        /// <summary>The answer to "help": every order in Help, in one comms message (with a name
+        /// of "Wingman" before it); should the list outgrow that, those that don't fit are left to
+        /// the ORDERS panel (F1), and it says so.</summary>
+        public static string HelpReply
+        {
+            get
+            {
+                int room = CoopChat.MaxLength - "Wingman: ".Length;
+                const string more = "; more on the ORDERS list (F1). ";
+                var sb = new StringBuilder("orders: ");
+                for (int i = 0; i < Help.Length; i++)
+                {
+                    string item = (i > 0 ? ", " : "") + Help[i].say;
+                    // (the last one needn't leave room for "more")
+                    bool last = i == Help.Length - 1;
+                    if (sb.Length + item.Length + (last ? 2 : more.Length) + HelpSeveral.Length > room)
+                        return sb.Append(more).Append(HelpSeveral).ToString();
+                    sb.Append(item);
+                }
+                return sb.Append(". ").Append(HelpSeveral).ToString();
+            }
+        }
+
         string Run((string kind, string arg) p, int fromId)
         {
             switch (p.kind)
@@ -1008,7 +1075,7 @@ namespace CarrierGame.Demo
                 case "regroup": return Order("follow", "", fromId);
                 case "status": return Report();
                 case "where": return Where(fromId);
-                case "help": return WingmanReplies.Get("help");
+                case "help": return HelpReply;
                 default: return Order(p.kind, p.arg, fromId);
             }
         }

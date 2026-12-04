@@ -296,6 +296,9 @@ namespace CarrierGame.Demo
             Log($"  a shot from '{(gunner != null ? gunner.name : "none")}': damage {fired:F1} (built {built2:F1}, x{fire2:0.##} for two players)");
             results.Add(("with two players the enemies' shots hit harder", gunner != null && built2 > 0f && Mathf.Abs(fired - built2 * fire2) < 0.01f));
 
+            // ---- the ORDERS list, in co-op (the game not stopped; in the browser too: SystemTest.Orders)
+            yield return OrdersTest(kb, null, results);
+
             // ---- leaving
             Note("bye");
             yield return new WaitForSeconds(0.5f);

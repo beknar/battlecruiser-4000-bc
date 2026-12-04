@@ -11,7 +11,10 @@ namespace CarrierGame.Demo
     /// and every point of interest round them, Thalassa's high orbit drawn off its disc; Esc goes
     /// back to the system map and L comes back; WARP on Selene's high orbit warps there; and from
     /// there, FLY TO on a point of interest at Selene flies there, in navigation mode, with the map
-    /// (opened from combat mode) closed behind it and the trip still going.
+    /// (opened from combat mode) closed behind it and the trip still going, WARP offered beside
+    /// it. Then the local map zooms about the pointer in to about 200 km across and Home fits it;
+    /// every point on it is warped to clear of the bodies; and a waypoint put off Selene (a plain
+    /// transform, not a place) is warped to, and gone once the warp is over.
     /// </summary>
     public partial class SystemTest
     {
@@ -78,6 +81,8 @@ namespace CarrierGame.Demo
                         ?? map.LocalPoints.FirstOrDefault(w => w != null && w != seleneHigh && Places.PlaceOf(w) == selene);
             for (int i = 0; i < 40 && flyTo != null && map.Selected != flyTo; i++) yield return Key(kb, K.Tab);
             bool canFly = flyTo != null && map.Selected == flyTo && map.CanFlyTo(flyTo);
+            Check(canFly && map.AlsoWarpButtonRect.width > 0f && map.LocalButtonRect.width > 0f,
+                  $"with FLY TO offered ({flyTo?.displayName}), WARP is beside it (FLY TO for real time, WARP to jump), and BACK");
             int warps0 = drive.Warps;
             yield return Key(kb, K.Enter);
             bool flying = flyTo != null && nav.Travelling && nav.Course == flyTo;
@@ -88,6 +93,54 @@ namespace CarrierGame.Demo
                   $"({nav.Travelling}, {nav.Phase}; map open {SystemMap.IsOpen}; mode {Modes.Current}; '{Notices.Last}')");
             yield return Key(kb, K.X);
             cc.throttle = 0f;
+
+            // ---- the local map zoomed: about the pointer, in to about 200 km across; Home fits it
+            yield return Key(kb, K.M);
+            yield return Key(kb, K.L);
+            if (!SystemMap.IsOpen || !map.Local) { Check(false, "M then L: the local map again, for the zoom and the waypoint"); yield break; }
+            Vector2 under = map.ScreenPosOf(selene);
+            map.ZoomAt(under, 1e6f);
+            yield return null;
+            var mr = map.MapRect;
+            float across = map.FromScreen(new Vector2(mr.xMax, mr.center.y)).x - map.FromScreen(new Vector2(mr.xMin, mr.center.y)).x;
+            float slid = Vector2.Distance(map.ScreenPosOf(selene), under);
+            Shot("lm_zoomed");
+            yield return Key(kb, K.Home);
+            bool fitted = Mathf.Approximately(map.Zoom, 1f) && Vector2.Distance(map.ScreenPosOf(thalassa), map.MapRect.center) < 2f;
+            Check(across > SystemMap.LocalAcrossM * 0.9f && across < SystemMap.LocalAcrossM * 1.1f && slid < 3f && fitted,
+                  $"the local map zooms about the pointer, in to {across / 1000f:F0} km across (Selene moved {slid:F1} px), Home fits it again ({fitted})");
+
+            // ---- WARP works for every point it lists: each one's drop-out point is clear of
+            // every planet and moon
+            var bodies = map.LocalPoints.Where(w => w != null && (w.kind == WarpPoint.Kind.Planet || w.kind == WarpPoint.Kind.Moon)).ToList();
+            var buried = map.LocalPoints.Where(w => w != null && bodies.Any(b => Vector3.Distance(w.ArrivalPoint(cc.transform.position), b.Position) < b.bodyRadius))
+                            .Select(w => w.displayName).ToList();
+            Check(map.LocalPoints.Count > 3 && buried.Count == 0,
+                  $"a warp to each of the local map's {map.LocalPoints.Count} points drops out clear of the bodies{(buried.Count > 0 ? "; not " + string.Join(", ", buried) : "")}");
+
+            // ---- a waypoint: a spot of the player's own, off Selene; Enter warps there
+            Vector3 side = Vector3.Cross(selene.Position - thalassa.Position, Vector3.up);
+            side.y = 0f;
+            Vector3 spot = selene.Position + side.normalized * (selene.bodyRadius + 150000f);
+            var marker = map.SetWaypoint(spot);
+            // (it is in Thalassa's frame, so it keeps its place from Thalassa as it goes round)
+            Vector3 fromThalassa = marker != null ? marker.position - thalassa.Position : Vector3.zero;
+            bool plain = marker != null && marker.GetComponent<WarpPoint>() == null && !WarpPoint.All.Any(w => w != null && w.transform == marker);
+            Shot("lm_waypoint");
+            int warps1 = drive.Warps;
+            yield return Key(kb, K.Enter);
+            bool engaged = drive.Current == WarpDrive.State.Charging && drive.DestinationSpot == marker && marker != null;
+            string said = Notices.Last;
+            float until = Time.time + 60f;
+            // (measured as it drops out: after that a moon's frame nearby may carry the ship on)
+            while (Time.time < until && engaged && (drive.Current == WarpDrive.State.Charging || drive.Current == WarpDrive.State.Warping)) yield return null;
+            float offWaypoint = Vector3.Distance(cc.transform.position, thalassa.Position + fromThalassa);
+            while (Time.time < until && engaged && drive.Current != WarpDrive.State.Ready) yield return null;
+            yield return new WaitForSeconds(0.5f);
+            Shot("lm_waypoint_there");
+            Check(engaged && plain && !SystemMap.IsOpen && drive.Warps == warps1 + 1 && offWaypoint < WarpDrive.SpotMinDistance,
+                  $"a waypoint put on the local map (a plain transform: {plain}), warped to: dropped out {offWaypoint:F0} m from it ('{said}')");
+            Check(marker == null, "the waypoint is gone once the warp is over");
         }
     }
 }

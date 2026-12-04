@@ -51,6 +51,12 @@ namespace CarrierGame.Tests
         [TestCase("salvage the Pirate Cruiser", "Pirate Cruiser")]
         [TestCase("salvage the Skink's wreck", "Skink")]
         [TestCase("scavenge the Fang Hunter wreck", "Fang Hunter")]
+        // (the speaker's lock: the bot finds its own wreck of it, by the locked enemy's Health)
+        [TestCase("salvage my target", CoopBot.SalvageLocked)]
+        [TestCase("salvage my lock", CoopBot.SalvageLocked)]
+        [TestCase("salvage what I'm targeting", CoopBot.SalvageLocked)]
+        [TestCase("salvage the wreck of my target", CoopBot.SalvageLocked)]
+        [TestCase("salvage it", "")]
         public void TheSalvageOrdersAreRead(string said, string wreck)
         {
             var p = CoopBot.ParseOrder(said);

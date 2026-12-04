@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace CarrierGame.Demo
 {
@@ -121,14 +122,22 @@ namespace CarrierGame.Demo
         /// on the comms line, marked as to the bridge, and carried out (it isn't sent).</summary>
         public static bool Hear(string text) => Aboard && Instance.Take(text, true);
 
-        /// <summary>Take a line: true if it was for the crew. In co-op only a line that starts
-        /// with a station or an officer is ("Helm, dock"); in single player every line is, as
-        /// there is no one else to talk to. `typed`: from the comms line (shown there first).</summary>
+        /// <summary>Take a line: true if it was for the crew. In single player every line is, as
+        /// there is no one else to talk to. In co-op a line that starts with a station or an
+        /// officer is ("Helm, dock"; "Bridge, ..."), and one that calls nobody is when it is an
+        /// order the crew understands and there's no AI wingman in this level to take it
+        /// (UnaddressedIsCrews); with a wingman here it goes to the wingman on comms, as talk
+        /// does. `typed`: from the comms line (shown there first).</summary>
         public bool Take(string text, bool typed = false)
         {
             if (demo == null || string.IsNullOrWhiteSpace(text)) return false;
             bool alone = !CoopClient.Active;
             var heard = BridgeOrders.Read(text, alone);
+            if (heard == null && !alone && UnaddressedIsCrews(text))
+            {
+                var h = BridgeOrders.Read(text, true);
+                if (h != null && h.Understood) heard = h;
+            }
             if (heard == null) return false;
             if (typed) CoopChat.ShowLocal($"To the bridge: {CoopChat.Clean(text)}");
             // (single player: words for the wingman, with no wingman to give them to)
@@ -139,6 +148,46 @@ namespace CarrierGame.Demo
             }
             Give(heard);
             return true;
+        }
+
+        /// <summary>The co-op routing rule: is a line that calls no station or officer the crew's,
+        /// when it is an order they understand? In single player always. In co-op when there is
+        /// no AI wingman in this level to take it (one in another system can't see the ship to
+        /// help), and the line isn't to someone on the channel by name ("Wingman, ...", "Ann,
+        /// ...", "everyone, ..."). With a wingman here it stays the wingman's.</summary>
+        public static bool UnaddressedIsCrews(string text)
+        {
+            var c = CoopClient.Instance;
+            if (c == null || !CoopClient.Active) return true;
+            return UnaddressedIsCrews(text, c.Players, c.MyId, LevelHere(c));
+        }
+
+        /// <summary>The routing rule for a roster (the tests give one): `level`, the level this
+        /// game is in (a scene's name, as the roster has it).</summary>
+        public static bool UnaddressedIsCrews(string text, IEnumerable<CoopPlayer> players, int myId, string level)
+        {
+            var others = (players ?? Enumerable.Empty<CoopPlayer>()).Where(p => p != null && p.id != myId).ToList();
+            if (others.Any(p => (p.ai || CoopBot.IsBot(p)) && p.level == level)) return false;
+            return !ToSomeone(text, others.Select(p => p.name));
+        }
+
+        /// <summary>A line to someone on the channel by name: a wingman ("Wingman, ...", or any
+        /// of `names`), or everyone ("all ships", "everyone").</summary>
+        public static bool ToSomeone(string text, IEnumerable<string> names)
+        {
+            if (CoopBot.AddressedPart(text, "Wingman") != null) return true;
+            foreach (var n in names ?? Enumerable.Empty<string>())
+                if (!string.IsNullOrWhiteSpace(n) && CoopBot.AddressedPart(text, n.Trim()) != null) return true;
+            return false;
+        }
+
+        /// <summary>The level this game is in, as the roster says it: my own entry's, else the
+        /// room's, else the scene's name.</summary>
+        static string LevelHere(CoopClient c)
+        {
+            var mine = c.Players.FirstOrDefault(p => p != null && p.id == c.MyId);
+            if (mine != null && !string.IsNullOrEmpty(mine.level)) return mine.level;
+            return !string.IsNullOrEmpty(c.RoomLevel) ? c.RoomLevel : SceneManager.GetActiveScene().name;
         }
 
         /// <summary>Carry out a line's orders: those over at once now, as they come; a line with
@@ -171,7 +220,7 @@ namespace CarrierGame.Demo
                 for (int i = 0; i < orders.Count; i++)
                 {
                     pendingAfter = orders.Count - i - 1;
-                    var r = Start(orders[i]);
+                    var r = Carry(orders[i]);
                     pendingAfter = 0;
                     if (r == Result.Failed) break;
                 }
@@ -191,7 +240,7 @@ namespace CarrierGame.Demo
             {
                 var o = pending[0];
                 pending.RemoveAt(0);
-                if (Start(o) == Result.Failed) { pending.Clear(); return; }
+                if (Carry(o) == Result.Failed) { pending.Clear(); return; }
             }
         }
 
@@ -344,7 +393,9 @@ namespace CarrierGame.Demo
         static bool Dead(Transform t) => t == null || !t.gameObject.activeInHierarchy || (t.TryGetComponent(out Health h) && h.Dead);
         static string Name(Transform t) => Wingman.NameOf(t);
 
-        Result Start(BridgeOrders.Order o)
+        // (not "Start": Unity takes a method of that name for the MonoBehaviour message, and logs a
+        // script error for its parameter)
+        Result Carry(BridgeOrders.Order o)
         {
             var cc = Ship;
             if (cc == null) return Result.Failed;
@@ -835,20 +886,88 @@ namespace CarrierGame.Demo
             return Result.Done;
         }
 
+        /// <summary>Hostile, by its target info (on it, or on what it is part of).</summary>
+        static bool Hostile(Transform t)
+        {
+            if (t == null || Targets.IsFriendly(t)) return false;
+            var info = t.GetComponentInParent<TargetInfo>();
+            return info != null && info.Hostile;
+        }
+
+        /// <summary>Its side, as the target display says it ("friendly", "neutral"; "unknown" with
+        /// no target info).</summary>
+        static string SideOf(Transform t)
+        {
+            if (Targets.IsFriendly(t)) return "friendly";
+            var info = t != null ? t.GetComponentInParent<TargetInfo>() : null;
+            return info != null ? info.FactionLabel.ToLowerInvariant() : "unknown";
+        }
+
+        /// <summary>Destroyed: gone for good, or dead (one that respawns waits dead).</summary>
+        static bool Destroyed(Transform t) => t == null || (t.TryGetComponent(out Health h) && h.Dead);
+
+        /// <summary>"attack", "attack my target" (arg ""): the lock, if it is hostile (one that
+        /// isn't is refused, with its name and side); with nothing locked, or the lock destroyed,
+        /// the nearest hostile, and the reply says it is the nearest. "attack the nearest", or a
+        /// target by name. Over, done, when it is destroyed; if the pilot lets it go first, the
+        /// reason is said (gone from the scope, out of sensor range).</summary>
         Result Attack(BridgeOrders.Order o)
         {
             var cc = Ship;
-            bool ours = cc.target != null && !Dead(cc.target) && cc.target.TryGetComponent(out TargetInfo ti) && ti.Hostile;
-            Transform t = o.arg.Length == 0 ? (ours ? cc.target : NearestHostile()) : o.arg == "nearest" ? NearestHostile() : Named(o.arg);
-            if (t == null) return Fail(o, o.arg.Length > 0 && o.arg != "nearest" ? $"there's nothing called {o.arg} on the scope" : "there's nothing hostile on the scope");
-            if (Targets.IsFriendly(t) || !(t.TryGetComponent(out TargetInfo info) && info.Hostile)) return Fail(o, $"{Name(t)} isn't hostile");
+            Transform t;
+            bool nearest = false;
+            if (o.arg.Length == 0)
+            {
+                var locked = cc.target;
+                if (locked != null && !Dead(locked))
+                {
+                    if (!Hostile(locked)) return Fail(o, $"{Name(locked)} isn't hostile: it's {SideOf(locked)}");
+                    t = locked;
+                }
+                else
+                {
+                    t = NearestHostile();
+                    nearest = true;
+                    if (t == null)
+                        return Fail(o, locked != null ? $"{Name(locked)} is destroyed already, and there's nothing else hostile on the scope" : "there's nothing hostile on the scope");
+                }
+            }
+            else
+            {
+                t = o.arg == "nearest" ? NearestHostile() : Named(o.arg);
+                if (t == null) return Fail(o, o.arg != "nearest" ? $"there's nothing called {o.arg} on the scope" : "there's nothing hostile on the scope");
+            }
+            if (!Hostile(t)) return Fail(o, $"{Name(t)} isn't hostile: it's {SideOf(t)}");
             string name = Name(t);
             var pl = FlyWith();
             pl.Attack(t);
-            Say(o, "ack_attack", ("target", name));
-            task = Piloted(o, pl, () => Dead(t) ? 1 : pl.Current == Wingman.Order.Attack ? 0 : -1,
-                           () => Say(Station.Tactical, "done_attack", ("target", name)));
+            Say(o, "ack_attack", ("target", nearest ? $"{name}, the nearest hostile" : name));
+            var fight = Piloted(o, pl, () => AttackOver(t, pl), () => Say(Station.Tactical, "done_attack", ("target", name)));
+            fight.failed = () => Say(Station.Tactical, "cant", ("why", Rest(AttackLost(t, name, pl))));
+            task = fight;
             return Result.Going;
+        }
+
+        /// <summary>How an attack on `t` is going: 1 done (it is destroyed: the pilot's "target
+        /// destroyed" is the order done, not a "can't"), 0 going on, -1 over without it (gone from
+        /// the scope, or let go of: AttackLost says why).</summary>
+        int AttackOver(Transform t, Wingman pl)
+        {
+            if (Destroyed(t)) return 1;
+            // (not destroyed, but gone: warped out, or taken off the scope; the pilot would go
+            // after the next one it found, which isn't what was ordered)
+            if (!t.gameObject.activeInHierarchy) return -1;
+            return pl.Current == Wingman.Order.Attack ? 0 : -1;
+        }
+
+        /// <summary>Why an attack is over without `t` destroyed, as tactical says it.</summary>
+        string AttackLost(Transform t, string name, Wingman pl)
+        {
+            if (t == null) return $"we've lost {name}";
+            if (!t.gameObject.activeInHierarchy) return $"{name} has gone off the scope: it warped out, or left";
+            if (Sensors.Hidden(t) || !TargetDisplay.InRange(t, Me)) return $"we've lost {name}: it's out of sensor range";
+            string why = Why(pl.Doing);
+            return why == "target destroyed" ? $"the pilot broke off from {name}" : why;
         }
 
         Result Missiles(BridgeOrders.Order o)
@@ -947,13 +1066,54 @@ namespace CarrierGame.Demo
             return Result.Going;
         }
 
+        /// <summary>"salvage my target", "salvage it": the wreck meant. Wrecks can't be locked
+        /// (they are the combat menu's, not targets), so it is, in turn: the wreck chosen in the
+        /// combat menu or being worked by the beam; the wreck of the lock, destroyed (matched by
+        /// its Health: Wreck.From), or of the ship that was locked when it died (Salvage's
+        /// TargetWreck); else null and why: the lock isn't a wreck yet, or nothing is chosen.</summary>
+        Wreck LockedWreck(out string why)
+        {
+            why = null;
+            var sv = Salvage.Instance;
+            if (sv.Working != null && !sv.Working.Empty) return sv.Working;
+            if (sv.Chosen != null && !sv.Chosen.Empty) return sv.Chosen;
+            var locked = Ship.target;
+            if (locked != null)
+            {
+                string name = Name(locked);
+                var h = locked.GetComponentInParent<Health>();
+                if (h != null && h.Dead)
+                {
+                    var w = Wreck.All.FirstOrDefault(x => x != null && !x.Empty && x.From == h);
+                    if (w != null) return w;
+                    why = $"there's nothing left of {name} to salvage";
+                    return null;
+                }
+                if (locked.gameObject.activeInHierarchy)
+                {
+                    why = Hostile(locked) ? $"{name} isn't a wreck yet" : $"{name} is {SideOf(locked)}, not a wreck";
+                    return null;
+                }
+            }
+            var gone = sv.TargetWreck();
+            if (gone != null) return gone;
+            why = "nothing chosen to salvage: choose a wreck in the combat menu, or lock a ship and destroy it";
+            return null;
+        }
+
         Result SalvageOrder(BridgeOrders.Order o)
         {
             if (demo.Cargo == null) return Fail(o, "we've no cargo hold");
             if (Salvage.Instance == null) return Fail(o, "we've no salvage beam");
             string name = Wingman.WreckName(o.arg);
             Wreck w;
-            if (name.Length > 0)
+            if (o.arg == CoopBot.SalvageLocked)
+            {
+                w = LockedWreck(out string why);
+                if (w == null) return Fail(o, why);
+                name = w.Of;
+            }
+            else if (name.Length > 0)
             {
                 w = Wingman.WreckNamed(name, Me);
                 if (w == null) return Fail(o, $"there's no wreck of {name} to salvage");

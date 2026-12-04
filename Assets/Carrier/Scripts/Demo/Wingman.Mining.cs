@@ -40,6 +40,8 @@ namespace CarrierGame.Demo
         public int Sales { get; private set; }
 
         float stepSince, nextScan, nextMineTry, cutIdleSince = -1f;
+        // (on the way to a rock: the nearest it has been, and when it last got 50 m nearer)
+        float approachBest = float.MaxValue, approachGained;
         // the order a Sell interrupted (back to it once sold; null: it was mining)
         Order? afterSale;
         int afterLeader;
@@ -100,6 +102,8 @@ namespace CarrierGame.Demo
         {
             Step = s;
             stepSince = Time.time;
+            approachBest = float.MaxValue;
+            approachGained = Time.time;
             if (s == MineStep.ToMarket) Market = null;
         }
 
@@ -309,7 +313,18 @@ namespace CarrierGame.Demo
                     if (mm.Approaching)
                     {
                         // (pinned against another rock on the way, or far too long about it: another one)
-                        if (Time.time - stepSince > 150f || (Time.time - stepSince > 15f && cc.Speed < 1f && laser.Reach(mm.Chosen) > 400f))
+                        // (caught on something, a station's truss say, and sliding along it no nearer: cut
+                        // from here if it is in reach, else another rock)
+                        float reach = laser.Reach(mm.Chosen);
+                        if (reach < approachBest - 50f) { approachBest = reach; approachGained = Time.time; }
+                        if (Time.time - approachGained > 20f && reach <= laser.range)
+                        {
+                            mm.StopApproach(arrived: true);
+                            Go(MineStep.Cut);
+                            return;
+                        }
+                        if (Time.time - stepSince > 150f || Time.time - approachGained > 20f
+                            || (Time.time - stepSince > 15f && cc.Speed < 1f && reach > 400f))
                         {
                             mm.StopApproach();
                             skipped.Add(mm.Chosen);

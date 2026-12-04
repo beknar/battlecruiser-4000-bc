@@ -121,6 +121,21 @@ namespace CarrierGame.Tests
         }
 
         [Test]
+        public void InCoopWithNoWingmanHereAnOrderToNobodyIsTheCrews()
+        {
+            // (the wingman in another system: crewOrders, BridgeCrew.UnaddressedIsCrews)
+            Assert.That(VoiceCommand.Route(new[] { "attack my target" }, true, false, One, null, out string words, out _, out _, null, true), Is.EqualTo(VoiceCommand.Hearer.Crew));
+            Assert.That(words, Is.EqualTo("attack my target"));
+            Assert.That(VoiceCommand.Route(new[] { "salvage my target" }, true, false, None, null, out words, out _, out _, null, true), Is.EqualTo(VoiceCommand.Hearer.Crew));
+            // still the wingman's when it's called by name, and talk isn't the crew's
+            Assert.That(VoiceCommand.Route(new[] { "wingman attack my target" }, true, false, One, null, out words, out _, out _, null, true), Is.EqualTo(VoiceCommand.Hearer.Wingman));
+            Assert.That(VoiceCommand.Route(new[] { "how's it going" }, true, false, One, null, out _, out _, out _, null, true), Is.EqualTo(VoiceCommand.Hearer.Wingman));
+            // the wingman here (no crewOrders): the wingman's, as before
+            Assert.That(VoiceCommand.Route(new[] { "attack my target" }, true, false, One, null, out words, out _, out _), Is.EqualTo(VoiceCommand.Hearer.Wingman));
+            Assert.That(words, Is.EqualTo("Wingman, attack my target"));
+        }
+
+        [Test]
         public void VoiceInputGivesTheCrewItsWordsAndTheWingmanTheRest()
         {
             var go = new GameObject("Voice input (test)");

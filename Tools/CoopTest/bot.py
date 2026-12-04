@@ -75,6 +75,10 @@ class Bot:
                 tick += 1
                 # 20 times a second: my ship, and (as host) the enemy the game asked me to move
                 await self.ship(ws)
+                # (with no ship to send yet, a ping every 10 s: the server drops a player quiet for 45 s,
+                # and the bridge stage's bot waits minutes for the game)
+                if self.pos is None and tick % 200 == 0:
+                    await self.send(ws, {"t": "ping", "c": tick})
                 if self.host == self.my_id and "target" in self.state and "front" in self.state:
                     fx, fy, fz = self.state["front"]
                     ents = [{"id": self.state["target"], "rf": self.rf, "x": fx, "y": fy, "z": fz,

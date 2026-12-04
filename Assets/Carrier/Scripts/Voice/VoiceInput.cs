@@ -196,7 +196,8 @@ namespace CarrierGame.Demo
         /// them, none of it): the first that reads as an order is the bridge crew's, in this
         /// game (BridgeCrew.Take: nothing is sent), or else is sent to a wingman on comms
         /// (VoiceCommand.Route). A line calling a station or an officer is the crew's whatever it
-        /// says, and in single player every line is. What was put right on the way (a misheard
+        /// says, and in single player every line is; in co-op with no AI wingman in this level,
+        /// every order the crew understands (BridgeCrew.UnaddressedIsCrews). What was put right on the way (a misheard
         /// station, name or order) is said in the notices. For the tests: `botsForTest`, the
         /// wingmen (nothing is sent); `crewForTest`, a crew aboard or not (nothing is given to
         /// it), in co-op (`coopForTest`) or not. With wingmen given and no crew, there's no crew.</summary>
@@ -210,7 +211,9 @@ namespace CarrierGame.Demo
             var bots = botsForTest ?? (test ? new List<string>() : Bots());
             bool crew = crewForTest ?? (!test && BridgeCrew.Aboard);
             bool alone = test ? !coopForTest : !CoopClient.Active;
-            var who = VoiceCommand.Route(heard, crew, alone, bots, lastBot, out string msg, out string to, out string corrected, test ? null : People());
+            // (co-op with no AI wingman in this level: an order said to nobody in particular is the crew's)
+            bool crewOrders = !test && !alone && BridgeCrew.UnaddressedIsCrews(text);
+            var who = VoiceCommand.Route(heard, crew, alone, bots, lastBot, out string msg, out string to, out string corrected, test ? null : People(), crewOrders);
             LastCorrected = corrected;
             if (who == VoiceCommand.Hearer.Nobody)
             {

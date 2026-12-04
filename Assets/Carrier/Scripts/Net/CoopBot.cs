@@ -47,7 +47,8 @@ namespace CarrierGame.Demo
     ///                           (defend and assist: a player's name, or the last to speak;
     ///                           rename: the new name, answered on the comms; giveore:
     ///                           "&lt;N|all|half&gt; &lt;ore|mineral|parts&gt;[ to &lt;name&gt;]";
-    ///                           salvage: what the wreck was, or nothing for the nearest)
+    ///                           salvage: what the wreck was, "my target" for the wreck of
+    ///                           what the last to speak has locked, or nothing for the nearest)
     ///   GET  /chatmode          who answers talk that isn't an order: {mode, listener_seen_s}
     ///   POST /chatmode {mode}   llm|personality|paused (or on|off|pause|resume)
     ///   POST /quit              close the game
@@ -980,15 +981,23 @@ namespace CarrierGame.Demo
             "salvage", "stuff", "metal", "what's", "whats", "what", "is", "left", "here", "there", "around", "over", "of", "me", "us", "up",
         };
 
+        /// <summary>The salvage order's arg for the wreck of what the speaker has locked ("salvage
+        /// my target", "salvage the wreck of my lock"; the bridge crew's "salvage it" too).</summary>
+        public const string SalvageLocked = "my target";
+        // "my target", "my lock", "what I'm targeting": the speaker's lock
+        static readonly Regex SalvageLockRx = new Regex(
+            @"^(?:my\s+(?:current\s+)?(?:target|lock|locked\s+target)|what(?:ever)?\s+i(?:'m|m|\s+am)\s+(?:targeting|locked\s+on(?:to)?)|what\s+i(?:'ve|\s+have)\s+(?:got\s+)?locked)$", RxOpt);
+
         /// <summary>What follows "salvage": "" for any wreck (the nearest: "the wrecks", "that
-        /// wreck", "for parts"), else what the wreck was ("the wreck of the Fang Hunter": "Fang
-        /// Hunter").</summary>
+        /// wreck", "for parts"), SalvageLocked for the wreck of the speaker's lock ("my target"),
+        /// else what the wreck was ("the wreck of the Fang Hunter": "Fang Hunter").</summary>
         public static string SalvageArg(string what)
         {
             string t = (what ?? "").Trim().TrimEnd('.', '!', '?').Trim();
             var words = t.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim(',', ';')).Where(x => x.Length > 0).ToList();
             if (words.All(x => SalvageAny.Contains(x))) return "";
-            return Wingman.WreckName(t);
+            string name = Wingman.WreckName(t);
+            return SalvageLockRx.IsMatch(name) ? SalvageLocked : name;
         }
 
         string Run((string kind, string arg) p, int fromId)
@@ -1151,7 +1160,7 @@ namespace CarrierGame.Demo
                     return $"mine{what}{(field.Length > 0 ? $" at {field}" : "")}";
                 }
                 case "follow": return o.arg.Length > 0 ? $"follow {o.arg}" : "follow";
-                case "salvage": return o.arg.Length > 0 ? $"salvage the wreck of {o.arg}" : "salvage";
+                case "salvage": return o.arg == SalvageLocked ? "salvage the wreck of your target" : o.arg.Length > 0 ? $"salvage the wreck of {o.arg}" : "salvage";
                 case "assist": return "attack your target";
                 case "defend": return o.arg.Length > 0 ? $"defend {o.arg}" : "defend you";
                 case "where": return "say where I am";
@@ -1472,7 +1481,7 @@ namespace CarrierGame.Demo
                 case "giveore":
                     return GiveCargo(cc, target, fromId);
                 case "salvage":
-                    return SalvageOrder(cc, target);
+                    return SalvageOrder(cc, target, fromId);
                 case "take":
                     // (the speaker's game sends it, with the order; it's said when it comes)
                     return fromId == 0 ? $"a player's own game hands its cargo over: \"{Me}, take my ore\" on the comms." : CargoComing;
@@ -1575,14 +1584,21 @@ namespace CarrierGame.Demo
 
         /// <summary>"salvage", "salvage the wreck of the Fang Hunter": the wreck named (what it
         /// was, by name as a target's is matched), else the nearest within 30 km, then the others
-        /// near it (Wingman.SalvageWrecks). No wreck: says so, and nothing changes.</summary>
-        string SalvageOrder(CarrierController cc, string target)
+        /// near it (Wingman.SalvageWrecks); "salvage my target" (SalvageLocked), the wreck of what
+        /// the speaker has locked (LockedWreck). No wreck: says so, and nothing changes.</summary>
+        string SalvageOrder(CarrierController cc, string target, int fromId = 0)
         {
             if (cc.GetComponentInChildren<CargoHold>() == null) return WingmanReplies.Get("no_hold");
             Vector3 at = cc.transform.position;
             string name = Wingman.WreckName(target);
             Wreck w;
-            if (name.Length > 0)
+            if (target == SalvageLocked)
+            {
+                w = LockedWreck(fromId, out string refusal);
+                if (w == null) return refusal;
+                name = w.Of;
+            }
+            else if (name.Length > 0)
             {
                 w = Wingman.WreckNamed(name, at);
                 if (w == null) return $"no wreck of {name} to salvage.";
@@ -1600,6 +1616,43 @@ namespace CarrierGame.Demo
             Vector3 there = w.transform.position;
             int more = Wreck.All.Count(x => x != null && !x.Empty && x != w && (x.transform.position - there).sqrMagnitude < Salvage.Around * Salvage.Around);
             return $"salvaging the wreck of {w.Of}, {HowFar(d)} off{(more > 0 ? $", then {more} more near it" : "")}; I'll sell what I take when the hold is full.";
+        }
+
+        /// <summary>"salvage my target": the wreck, in this game, of what the speaker's game says
+        /// they have locked (an enemy's id, the same in every game, as Assist reads it). Wrecks are
+        /// each game's own, so it is found by the locked enemy's Health here (Wreck.From), not by
+        /// an id. Null, and why (`refusal`), when there is none: nothing locked, not an enemy, not
+        /// destroyed yet, or nothing left of it here.</summary>
+        Wreck LockedWreck(int fromId, out string refusal)
+        {
+            var who = PlayerFor("", fromId, out refusal);
+            if (who == null) { refusal = refusal ?? "whose target?"; return null; }
+            bool asker = who.id == Asker(fromId);
+            string your = asker ? "your" : who.name + "'s";
+            var cw = CoopWorld.Instance;
+            var r = cw != null ? cw.RemoteOf(who.id) : null;
+            if (r == null) { refusal = $"can't see {your} ship from here."; return null; }
+            if (r.ContentVersion < CoopWire.ContentTarget)
+            {
+                refusal = $"{your} game doesn't say what {(asker ? "you've" : who.name + "'s")} locked: name the wreck (\"salvage the wreck of the Skink\").";
+                return null;
+            }
+            string id = r.TargetId ?? "";
+            if (id.Length == 0) { refusal = $"{(asker ? "you've" : who.name + " has")} nothing locked: \"salvage\" takes the nearest wreck."; return null; }
+            if (id.StartsWith(CoopWorld.NotEnemyLock))
+            {
+                string what = id.Substring(CoopWorld.NotEnemyLock.Length);
+                refusal = what.Length > 0 ? $"that's not an enemy: {what}, so there's no wreck of it." : "that's not an enemy, so there's no wreck of it.";
+                return null;
+            }
+            if (id.StartsWith(CoopWorld.OwnEnemyLock)) { refusal = $"can't see {id.Substring(CoopWorld.OwnEnemyLock.Length)} from here."; return null; }
+            var t = cw.EntityTransform(id);
+            if (t == null) { refusal = $"can't see {your} target from here."; return null; }
+            var h = t.GetComponentInParent<Health>();
+            var w = h != null ? Wreck.All.FirstOrDefault(x => x != null && !x.Empty && x.From == h) : null;
+            if (w != null) { refusal = null; return w; }
+            refusal = h != null && h.Dead ? $"there's nothing left of {Wingman.NameOf(t)} here to salvage." : $"{Wingman.NameOf(t)} isn't a wreck yet.";
+            return null;
         }
 
         /// <summary>Cargo from a player has come (or been refused): said on the comms.</summary>

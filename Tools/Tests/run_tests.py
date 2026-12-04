@@ -31,7 +31,7 @@ Stages, in order (--quick runs the ones marked *):
   fleet        -fleettest: the fleet: ships joining at a yard crewed or towed, orders, following, attacking, warping with the leader, losses
   services     -servicestest: the services mode: a station's trade page (sell at worth, buy at a markup), dropping crew off, a refinery buying minerals only
   modes        -modestest: the modes of play: their keys, the controls box, their menus over a game that goes on, lining up on a target
-  bridge       -bridgetest: the bridge crew by typed orders: the helm's warp, docking and undocking, ops' scan and mining, tactical's target, missiles and attack, flight's wing, comms' message, belay that and steering taking the helm back; each answer on the right officer's card, in her voice, and not as a notice too
+  bridge       -bridgetest: the bridge crew by typed orders: the helm's warp, docking and undocking, ops' scan and mining, tactical's target, missiles and attack, flight's wing, comms' message, belay that and steering taking the helm back; each answer on the right officer's card, in her voice, and not as a notice too; then "attack my target" and "salvage my target" with a real lock, typed and spoken, alone and joined to a co-op server with the AI wingman (bot.py) in the Nine Hells
   coop *       Star System -systemtest -cooptest against the scripted bot (Tools/CoopTest/bot.py)
   aibot        the AI wingman: Star System -coopbot (headless) checked as a player sees it, through its
                API and through the MCP server (Tools/CoopAI/aibot_test.py)
@@ -90,7 +90,6 @@ SELFTESTS = {
     "greys": (["-greystest"], 900),
     "empire": (["-empiretest"], 900),
     "modes": (["-modestest"], 600),
-    "bridge": (["-bridgetest"], 900),
     "nav": (["-navtest"], 2100),
     "services": (["-servicestest"], 900),
     "fleet": (["-fleettest"], 900),
@@ -450,6 +449,33 @@ class Runner:
             say(f"   {fid}")
             self.selftest(st, f"ship_{fid.lower()}", ["-shiptest", "-frigate", fid], 600)
 
+    def bridge(self, st):
+        """The bridge crew (-bridgetest), with a co-op server up and an AI wingman (bot.py) waiting
+        in another system, the Nine Hells: the self-test joins part way through (-bridgecoop) to
+        give "attack my target" and "salvage my target" with no wingman in its level."""
+        if not self.need_websockets(st):
+            return
+        exe = self.game("StarSystem", st)
+        if not exe:
+            return
+        server = self.server(st)
+        if not server:
+            return
+        d = self.fresh("bridge")
+        bot = None
+        bot_key, my_key = self.server_key(server, d, "bot"), self.server_key(server, d, "Tester")
+        with self.coop_server(server, d, 7794) as port:
+            try:
+                bot = self.start([sys.executable, "-B", "-u", PROJECT / "Tools" / "CoopTest" / "bot.py", f"ws://127.0.0.1:{port}/coop", "NineHells"],
+                                 d / "bot.log", env=dict(os.environ, COOP_KEY=bot_key))
+                self.play(st, "StarSystem", [exe] + WINDOW + ["-systemtest", d, "-bridgetest", "-bridgecoop", f"127.0.0.1:{port}", "-apikey", my_key,
+                                             "-logFile", d / "player.log"], d / "run.out", 1200, cwd=exe.parent)
+            finally:
+                stop(bot)
+        report = d / "systemtest.txt"
+        lines = report.read_text(encoding="utf-8", errors="replace").splitlines() if report.exists() else []
+        self.selftest_result(st, "selftest_bridge.txt", lines)
+
     def coop(self, st):
         if not self.need_websockets(st):
             return
@@ -581,7 +607,7 @@ class Runner:
                     self.selftest(st, name, *SELFTESTS[name])
                 else:
                     {"tools": self.tools, "server": self.server_tests, "unity": self.unity_tests, "build": self.build,
-                     "serverproc": self.serverproc, "autotest": self.autotest, "coop": self.coop, "aibot": self.aibot, "web": self.web,
+                     "serverproc": self.serverproc, "autotest": self.autotest, "coop": self.coop, "bridge": self.bridge, "aibot": self.aibot, "web": self.web,
                      "ships": self.ships}[name](st)
             except Exception as e:  # a broken stage mustn't stop the others
                 st.fail(f"{type(e).__name__}: {e}")

@@ -22,7 +22,11 @@ namespace CarrierGame.Demo
     ///     at it, the guns firing), and the player steering taking the helm back;
     ///   - flight: fighters launched and the wing recalled (on a ship with a hangar; on one without,
     ///     Zhao says why not);
-    ///   - comms: a message to the wingman, with no one to pass it to in single player.
+    ///   - comms: a message to the wingman, with no one to pass it to in single player;
+    ///   - your target: "attack my target" with a real lock, typed and spoken (VoiceInput.Heard),
+    ///     and "salvage my target" alive (not a wreck yet) and destroyed (its wreck), in single
+    ///     player and then, given -bridgecoop &lt;address:port&gt;, joined to a co-op server whose AI
+    ///     wingman (bot.py) is in another system: the crew takes them, and who answered is logged.
     /// Every answer is checked: the right officer's card, with her name, drawn on the HUD; her
     /// voice saying it (her stock clip or the live voice); and, with the cards shown, not as a
     /// notice or a comms line too. Then once with the officers as text only: a notice instead,
@@ -160,6 +164,128 @@ namespace CarrierGame.Demo
             Check(ok, $"{what}: {o.name} ({BridgeOrders.Label(r.station)}) answers on her card, with her name, in her voice, and not as a notice too");
         }
 
+        /// <summary>Who answered an order: the crew (her line) or not, and whether it went out on
+        /// comms (to a wingman) since `seq0`.</summary>
+        string WhoAnswered(CrewReply r, int seq0, string words)
+        {
+            bool sent = CoopChat.Lines.Any(l => l.seq > seq0 && l.from != CoopChat.LocalId && (l.text ?? "").Contains(words));
+            string crewSaid = r.text != null && BridgeCrew.Instance != null ? $"the crew, \"{BridgeCrew.Instance.LastLine}\"" : "not the crew";
+            return $"{crewSaid}; {(sent ? "sent on comms" : "nothing sent on comms")}";
+        }
+
+        /// <summary>"Bridge, belay that", and her answer waited for.</summary>
+        IEnumerator BelayIt(Station busy)
+        {
+            ToBridge("Bridge, belay that");
+            yield return Answer(busy, "belay", 6f, new CrewReply());
+            yield return null;
+        }
+
+        /// <summary>"attack my target" and "salvage my target" with a real lock (a practice raider
+        /// ahead): typed (BridgeCrew.Hear, as the comms line gives it), and spoken (VoiceInput.Heard,
+        /// as the recogniser gives it: the routing, not the hearing), each one's answer and who gave
+        /// it logged; then the raider destroyed and its wreck salvaged as "my target". `how`:
+        /// "single player" or "co-op" (CoopClient.Active), in the checks' names.</summary>
+        IEnumerator YourTarget(System.Action<bool, string> Check, BridgeCrew crew, string how)
+        {
+            Log($"  ---- your target ({how})");
+            var t = cc.transform;
+            var raider = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            raider.name = "Practice raider";
+            raider.SetActive(false);
+            raider.transform.localScale = Vector3.one * 60f;
+            var rh = raider.AddComponent<Health>();
+            rh.maxHealth = 1e6f;
+            rh.cannotDie = true;
+            var ri = raider.AddComponent<TargetInfo>();     // (hostile, as a TargetInfo is)
+            ri.displayName = "Practice raider";
+            ri.shipClass = "Target drone";
+            raider.GetComponent<Renderer>().enabled = false;
+            raider.transform.position = t.position + t.forward * 1500f + t.right * 300f;
+            raider.SetActive(true);
+            var rt = raider.transform;
+            Targets.Add(rt);
+            // (no wreck chosen from before: "my target" is the lock's)
+            var sv = Salvage.Instance;
+            if (sv != null) { sv.Stop(); sv.Choose(null); }
+            try
+            {
+                demo.SelectTarget(rt);
+                yield return null;
+
+                // typed
+                int seq0 = CoopChat.LastSeq;
+                bool taken = ToBridge("attack my target");
+                var r = new CrewReply();
+                yield return Answer(Station.Tactical, "ack_attack|cant", 6f, r);
+                Log($"    answered by {WhoAnswered(r, seq0, "attack my target")}");
+                var pilot = crew.Pilot;
+                Check(taken && r.key == "ack_attack" && pilot != null && pilot.enabled && pilot.Current == Wingman.Order.Attack && pilot.Target == rt,
+                      $"{how}, typed \"attack my target\": the crew takes it, and tactical attacks the lock");
+                yield return BelayIt(Station.Tactical);
+
+                // spoken
+                var voice = VoiceInput.Instance;
+                if (voice == null) Log("    (no voice input in this build: the spoken order is left out)");
+                else
+                {
+                    demo.SelectTarget(rt);
+                    seq0 = CoopChat.LastSeq;
+                    crewCursor = crewReplies.Count;
+                    Log("  heard: \"attack my target\"");
+                    voice.Heard("attack my target", true);
+                    r = new CrewReply();
+                    yield return Answer(Station.Tactical, "ack_attack|cant", 6f, r);
+                    Log($"    answered by {WhoAnswered(r, seq0, "attack my target")}; to the bridge: '{VoiceInput.LastToCrew}'");
+                    pilot = crew.Pilot;
+                    Check(VoiceInput.LastToCrew == "attack my target" && r.key == "ack_attack" && pilot != null && pilot.Target == rt,
+                          $"{how}, spoken \"attack my target\": the crew hears it, and tactical attacks the lock");
+                    yield return BelayIt(Station.Tactical);
+                }
+
+                // salvage, the lock alive: not a wreck yet
+                demo.SelectTarget(rt);
+                seq0 = CoopChat.LastSeq;
+                taken = ToBridge("salvage my target");
+                r = new CrewReply();
+                yield return Answer(Station.Ops, "ack_salvage|cant", 6f, r);
+                Log($"    answered by {WhoAnswered(r, seq0, "salvage my target")}");
+                Check(taken && r.key == "cant" && (r.text ?? "").Contains("isn't a wreck yet"),
+                      $"{how}, \"salvage my target\" with the lock alive: ops says it isn't a wreck yet");
+
+                // destroyed: its wreck is "my target"
+                int wrecks0 = sv != null ? sv.WrecksMade : 0;
+                rh.cannotDie = false;
+                rh.Damage(1e7f);
+                float wu = Time.time + 3f;
+                while (Time.time < wu && rt != null) yield return null;
+                // (by reference: a destroyed Health is == null, as is a derelict's From)
+                var wreck = Wreck.All.FirstOrDefault(w => w != null && !w.Empty && ReferenceEquals(w.From, rh));
+                string wreck0Of = wreck != null ? wreck.Of : null;
+                Log($"    the raider destroyed: {(sv != null ? sv.WrecksMade - wrecks0 : 0)} wreck(s) left; the lock {(cc.target != null ? Targets.NameOf(cc.target) : "gone")}");
+                seq0 = CoopChat.LastSeq;
+                taken = ToBridge("salvage my target");
+                r = new CrewReply();
+                yield return Answer(Station.Ops, "ack_salvage|cant", 6f, r);
+                Log($"    answered by {WhoAnswered(r, seq0, "salvage my target")}");
+                pilot = crew.Pilot;
+                // (the raider died beside us, so the beam may have stripped it before this looks:
+                // her reply naming its wreck, and the pilot on it or done with it, is the order taken)
+                Log($"    ops said: [{r.key}] \"{r.text}\"; the pilot {(pilot != null ? $"{pilot.Current}, finished {pilot.SalvageFinished}" : "none")}");
+                Check(taken && wreck0Of != null && r.key == "ack_salvage" && (r.text ?? "").Contains(wreck0Of) && pilot != null
+                      && ((pilot.Current == Wingman.Order.Salvage && pilot.SalvageTarget == wreck) || pilot.SalvageFinished || wreck == null || wreck.Empty),
+                      $"{how}, \"salvage my target\" once it is destroyed: ops salvages its wreck");
+                yield return BelayIt(Station.Ops);
+            }
+            finally
+            {
+                Targets.Remove(rt);
+                if (raider != null) Destroy(raider);
+                demo.ClearTarget();
+                cc.throttle = 0f;
+            }
+        }
+
         IEnumerator BridgeTest(Keyboard kb)
         {
             int checks = 0, passed = 0;
@@ -283,12 +409,14 @@ namespace CarrierGame.Demo
                 r = new CrewReply();
                 yield return Answer(Station.Ops, "ack_mine|ack_mine_ore|cant", 6f, r);
                 CrewCheck(Check, r, "Ops, mine");
-                float mu = Time.time + 100f;
+                // (the pilot gives up on a rock after 150 s and takes another: past that, so a slow approach
+                // isn't a failure)
+                float mu = Time.time + 200f;
                 while (Time.time < mu && !(laser != null && laser.Cutting) && !(hold != null && hold.Used > load0 + 0.01f)) yield return null;
                 var pilot = crew.Pilot;
                 bool mining = pilot != null && pilot.enabled && pilot.Current == Wingman.Order.Mine && crew.HasControls;
                 bool cutting = (laser != null && laser.Cutting) || (hold != null && hold.Used > load0 + 0.01f);
-                Log($"    after {Time.time - (mu - 100f):F0} s: the pilot {(pilot != null ? $"{pilot.Current}, {pilot.Step}: {pilot.Doing}" : "none")}; " +
+                Log($"    after {Time.time - (mu - 200f):F0} s: the pilot {(pilot != null ? $"{pilot.Current}, {pilot.Step}: {pilot.Doing}" : "none")}; " +
                     $"the laser on {(laser != null && laser.On)}, cutting {(laser != null && laser.Cutting)}; the hold {load0:F1} -> {(hold != null ? hold.Used : 0f):F1} t");
                 Check(mining && cutting, "the crew's pilot flies her to a rock, and the mining laser cuts it");
                 Shot("bridge_mining");
@@ -421,6 +549,35 @@ namespace CarrierGame.Demo
                 Check(r.key == "done_where" && !BridgeSpeech.OnCard && !r.card && noticed && r.asText && r.voiced,
                       "with the officers as text only, her answer is a notice and a comms line instead of her card, and still said");
                 HudSettings.ShowOfficers = true;
+
+                // ---- your target: "attack my target" and "salvage my target", typed and spoken,
+                // in single player and then in co-op with the AI wingman in another system
+                yield return YourTarget(Check, crew, "single player");
+                string coop = LaunchArgs.ValueOf("-bridgecoop");
+                if (string.IsNullOrEmpty(coop)) Log("  (no -bridgecoop server: the co-op checks are left out)");
+                else
+                {
+                    int colon = coop.LastIndexOf(':');
+                    int port = 7777;
+                    string host = colon > 0 ? coop.Substring(0, colon) : coop;
+                    if (colon > 0) int.TryParse(coop.Substring(colon + 1), out port);
+                    CoopClient.Connect(host, port, "Tester", CoopKey.Given);
+                    float cu = Time.time + 20f;
+                    while (Time.time < cu && !CoopClient.Active) yield return null;
+                    // (the roster: the AI wingman, bot.py, waits in the Nine Hells)
+                    var c = CoopClient.Instance;
+                    while (Time.time < cu && CoopClient.Active && !c.Players.Any(p => p != null && p.id != c.MyId && CoopBot.IsBot(p))) yield return null;
+                    if (c != null)
+                        Log($"  co-op: {(CoopClient.Active ? "connected" : "not connected")} ({c.Status}); the roster: " +
+                            string.Join(", ", c.Players.Where(p => p != null).Select(p => $"{p.name} ({p.client}) in {p.level}")));
+                    bool away = c != null && c.Players.Any(p => p != null && p.id != c.MyId && CoopBot.IsBot(p) && p.level != c.RoomLevel);
+                    Check(CoopClient.Active && away && BridgeCrew.UnaddressedIsCrews("attack my target"),
+                          "co-op, with the AI wingman in another system: an order to nobody in particular is the crew's (UnaddressedIsCrews)");
+                    if (CoopClient.Active) yield return YourTarget(Check, crew, "co-op");
+                    CoopClient.Disconnect();
+                    cu = Time.time + 5f;
+                    while (Time.time < cu && CoopClient.Active) yield return null;
+                }
                 Log($"  {crewReplies.Count} answers; {queue.StockSpoken - stock0} said from stock clips, {queue.LiveSpoken - live0} by the live voice");
             }
             finally
@@ -432,6 +589,7 @@ namespace CarrierGame.Demo
                 HudSettings.ShowOfficers = shown0;
                 if (enemy != null) { Targets.Remove(enemy.transform); Destroy(enemy); }
                 if (hull != null) hull.cannotDie = false;
+                if (CoopClient.Active) CoopClient.Disconnect();
             }
             Log($"{(passed == checks ? "PASS" : "FAIL")}: the bridge crew ({passed} of {checks})");
         }

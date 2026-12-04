@@ -1030,6 +1030,7 @@ namespace CarrierGame.Demo
             new HelpItem("mine [<ore>] [at <field>]", "mine platinum at Outer Drift", "mine", "platinum at Outer Drift"),
             new HelpItem("sell", "sell", "sell"),
             new HelpItem("salvage", "salvage", "salvage"),
+            new HelpItem("salvage my target", "salvage my target", "salvage", SalvageLocked),
             new HelpItem("cargo", "cargo", "cargo"),
             new HelpItem("give [N] credits", "give me 500 credits", "give", "500"),
             new HelpItem("give me [N t of] your ore / <mineral> / the parts", "give me 100 t of iron", "giveore", "100 Iron"),
